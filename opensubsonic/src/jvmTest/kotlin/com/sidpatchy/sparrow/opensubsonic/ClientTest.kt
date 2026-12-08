@@ -68,4 +68,34 @@ class ClientTest {
             client.saveQueue(listOf(one, one, Track("two", "Two")), 1, 2000, indexed = true)
         }
     }
+
+    @Test
+    fun explicitLanOptInAndStreamingBitrate() = runBlocking {
+        HttpClient(MockEngine { respond("""{"subsonic-response":{"status":"ok"}}""") }).use { http
+            ->
+            val credential = Credentials.ApiKey("test")
+            assertFailsWith<IllegalArgumentException> {
+                OpenSubsonicClient("http://192.168.0.100:4040", http, credential)
+            }
+            assertFailsWith<IllegalArgumentException> {
+                OpenSubsonicClient(
+                    "http://music.example.com",
+                    http,
+                    credential,
+                    allowInsecureLan = true,
+                )
+            }
+            val local =
+                OpenSubsonicClient(
+                    "http://192.168.0.100:4040",
+                    http,
+                    credential,
+                    allowInsecureLan = true,
+                )
+            val stream = io.ktor.http.Url(local.streamUrl("song", "opus", 42, 192))
+            assertEquals("opus", stream.parameters["format"])
+            assertEquals("192", stream.parameters["maxBitRate"])
+            assertEquals("42", stream.parameters["timeOffset"])
+        }
+    }
 }
