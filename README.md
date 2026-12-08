@@ -1,1 +1,70 @@
-# sparrow-sdk
+# Sparrow SDK
+
+Kotlin Multiplatform libraries for music server integrations. Supported runtimes are desktop JVM (JDK 25) and browser WebAssembly (`wasmJs`); Android and iOS have source-set placeholders.
+
+- `com.sidpatchy.sparrow:opensubsonic` — standard OpenSubsonic authentication,
+  extension discovery, music browsing, searching, artwork, stream URLs, playlists,
+  playback queues, scrobbling, users and scan controls.
+- `com.sidpatchy.sparrow:sparrow-extensions` — adds Sparrow's album groups and
+  edition preferences, listening statistics, Guest DJ, Authentik device flow and
+  library settings, library overview, recent plays and audio waveform. Uses the same underlying OpenSubsonic connection.
+
+The browser target provides `browserHttpClient()` and uses Web Crypto randomness with the multiplatform cryptohash library for OpenSubsonic salted-token authentication. Both use Ktor and `kotlinx.serialization`; no player/UI dependencies. The
+caller owns the supplied `HttpClient`. `call()` exposes JSON-envelope endpoints
+using query arguments or form POST when they don't yet have typed convenience methods; pass repeated parameters
+as repeated pairs. Protocol errors throw `SubsonicException` with the server
+error code. Discover extensions before selecting optional API features or form POST.
+
+## Use from another project
+
+Build locally with JDK 25:
+
+```sh
+./gradlew build publishToMavenLocal
+```
+
+For a desktop JVM project (including the JVM source set of a Multiplatform
+project), add `mavenLocal()` to the repositories and include either artifact
+(the extension module includes OpenSubsonic):
+
+```kotlin
+implementation("com.sidpatchy.sparrow:opensubsonic:0.1.0-SNAPSHOT")
+// or
+implementation("com.sidpatchy.sparrow:sparrow-extensions:0.1.0-SNAPSHOT")
+```
+
+```kotlin
+import com.sidpatchy.sparrow.opensubsonic.*
+
+suspend fun main() {
+    desktopHttpClient().use { http ->
+        val client = OpenSubsonicClient(
+            "https://music.example.com", http,
+            Credentials.ApiKey(System.getenv("SPARROW_API_KEY"))
+        )
+        client.ping()
+        client.extensions()
+        client.artists().forEach { artist ->
+            println(artist.name)
+            client.artist(artist.id).album.forEach { println("  ${it.name}") }
+        }
+    }
+}
+```
+
+`Credentials.Password` uses standard salted-token authentication;
+`Credentials.LegacyPassword` is available for older servers. `Credentials.Bearer`
+supports Sparrow's Authentik tokens. Remote connections require HTTPS; loopback
+HTTP is supported. `streamUrl()` returns an authenticated URL; treat it as a
+secret, and use the Authorization header for bearer authentication. The supplied
+`desktopHttpClient()` disables redirects to avoid forwarding credentials to
+another origin.
+
+The standalone `examples` module can be run using a server-issued API key:
+
+```sh
+SPARROW_URL=http://127.0.0.1:4040 SPARROW_API_KEY=your-key ./gradlew :examples:run
+```
+
+The player uses an included Gradle build of this repository while both projects
+are being developed, so SDK changes flow directly into the desktop app.

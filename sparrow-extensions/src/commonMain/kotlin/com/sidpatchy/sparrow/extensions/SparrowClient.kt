@@ -1,0 +1,185 @@
+package com.sidpatchy.sparrow.extensions
+
+import com.sidpatchy.sparrow.opensubsonic.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
+
+@Serializable data class AlbumGroupSummary(val id: String, val name: String)
+
+@Serializable
+data class AlbumGroup(
+    val id: String,
+    val name: String,
+    val artistId: String,
+    val edition: List<Album> = emptyList(),
+    val preferredEditionId: String? = null,
+    val resolvedEditionId: String? = null,
+    val album: Album? = null,
+)
+
+@Serializable data class LibrarySettings(val roots: List<String>, val operatorManaged: Boolean)
+
+@Serializable
+data class LibraryOverview(
+    val artists: Int,
+    val albums: Int,
+    val tracks: Int,
+    val genres: Int,
+    val playlists: Int,
+)
+
+@Serializable
+data class RecentPlay(
+    val playedAt: Long,
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val track: Track? = null,
+)
+
+@Serializable
+data class Waveform(val peak: List<Float>, val samplingRate: Int? = null, val bitDepth: Int? = null)
+
+@Serializable
+data class ListeningStats(val serverPlays: Long, val plexPlays: Long, val datedPlexPlays: Long)
+
+@Serializable
+data class AlbumPlays(val groupId: String? = null, val album: String? = null, val plays: Long)
+
+@Serializable data class ArtistPlays(val artist: String? = null, val plays: Long)
+
+@Serializable
+data class TrackPlays(
+    val trackId: String? = null,
+    val title: String? = null,
+    val artist: String? = null,
+    val plays: Long,
+)
+
+@Serializable
+data class YearInReview(
+    val year: Int,
+    val album: List<AlbumPlays>,
+    val artist: List<ArtistPlays>,
+    val track: List<TrackPlays>,
+)
+
+@Serializable data class GuestDJ(val seedId: String, val album: Album)
+
+@Serializable data class OidcStatus(val enabled: Boolean, val issuer: String? = null)
+
+@Serializable
+data class DeviceChallenge(
+    val deviceId: String,
+    val userCode: String,
+    val verificationUri: String,
+    val verificationUriComplete: String,
+    val expiresIn: Int,
+    val interval: Int,
+)
+
+@Serializable
+data class DeviceCredential(
+    val username: String,
+    val apiKey: String? = null,
+    val password: String? = null,
+)
+
+sealed interface DeviceResult {
+    data class Pending(val interval: Int) : DeviceResult
+
+    data class Approved(val credential: DeviceCredential) : DeviceResult
+}
+
+class SparrowClient(val subsonic: OpenSubsonicClient) {
+    suspend fun libraryOverview(): LibraryOverview =
+        with(subsonic) { call("getSparrowLibraryOverview").field("libraryOverview") }
+
+    suspend fun recentPlays(size: Int = 20): List<RecentPlay> =
+        with(subsonic) {
+            call("getSparrowRecentPlays", listOf("size" to "$size"))
+                .getValue("recentPlays")
+                .jsonObject
+                .items("play")
+        }
+
+    suspend fun waveform(trackId: String): Waveform =
+        with(subsonic) { call("getSparrowWaveform", listOf("id" to trackId)).field("waveform") }
+
+    suspend fun albumGroups(artistId: String): List<AlbumGroupSummary> =
+        with(subsonic) {
+            call("getSparrowAlbumGroups", listOf("artistId" to artistId))
+                .getValue("albumGroups")
+                .jsonObject
+                .items("group")
+        }
+
+    suspend fun albumGroup(id: String): AlbumGroup =
+        with(subsonic) { call("getSparrowAlbumGroup", listOf("id" to id)).field("albumGroup") }
+
+    suspend fun preferEdition(groupId: String, editionId: String) {
+        subsonic.call(
+            "setSparrowPreferredEdition",
+            listOf("id" to groupId, "editionId" to editionId),
+            write = true,
+        )
+    }
+
+    suspend fun librarySettings(): LibrarySettings =
+        with(subsonic) { call("getSparrowLibrarySettings").field("librarySettings") }
+
+    suspend fun setLibraryRoots(roots: List<String>): LibrarySettings =
+        with(subsonic) {
+            call("setSparrowLibrarySettings", roots.map { "root" to it }, write = true)
+                .field("librarySettings")
+        }
+
+    suspend fun listeningStats(): ListeningStats =
+        with(subsonic) { call("getSparrowListeningStats").field("listeningStats") }
+
+    suspend fun yearInReview(year: Int): YearInReview =
+        with(subsonic) {
+            call("getSparrowYearInReview", listOf("year" to "$year")).field("yearInReview")
+        }
+
+    suspend fun guestDj(id: String): GuestDJ =
+        with(subsonic) { call("getSparrowGuestDJ", listOf("id" to id)).field("guestDJ") }
+
+    suspend fun oidcStatus(): OidcStatus {
+        val response = subsonic.http.get("${subsonic.baseUrl}/auth/oidc/status")
+        if (!response.status.isSuccess()) throw HttpFailure(response.status.value)
+        return subsonic.decode(subsonic.json.parseToJsonElement(response.bodyAsText()))
+    }
+
+    private suspend fun devicePost(path: String, body: JsonObject): HttpResponse =
+        subsonic.http.post("${subsonic.baseUrl}/auth/oidc/$path") {
+            contentType(ContentType.Application.Json)
+            setBody(body.toString())
+        }
+
+    suspend fun startDevice(label: String = "Sparrow Desktop"): DeviceChallenge {
+        val response =
+            devicePost(
+                "device",
+                buildJsonObject {
+                    put("kind", "apiKey")
+                    put("label", label)
+                },
+            )
+        if (!response.status.isSuccess()) throw HttpFailure(response.status.value)
+        return subsonic.decode(subsonic.json.parseToJsonElement(response.bodyAsText()))
+    }
+
+    suspend fun pollDevice(deviceId: String): DeviceResult {
+        val response = devicePost("device/token", buildJsonObject { put("deviceId", deviceId) })
+        if (response.status.value in listOf(202, 429))
+            return DeviceResult.Pending(response.headers["Retry-After"]?.toIntOrNull() ?: 5)
+        if (!response.status.isSuccess()) throw HttpFailure(response.status.value)
+        return DeviceResult.Approved(
+            subsonic.decode(subsonic.json.parseToJsonElement(response.bodyAsText()))
+        )
+    }
+}

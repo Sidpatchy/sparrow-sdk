@@ -1,0 +1,90 @@
+package com.sidpatchy.sparrow.opensubsonic
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Artist(
+    val id: String,
+    val name: String,
+    val coverArt: String? = null,
+    val albumCount: Int = 0,
+    val genre: String? = null,
+    val album: List<Album> = emptyList(),
+)
+
+@Serializable
+data class Album(
+    val id: String,
+    val name: String,
+    val artist: String = "",
+    val artistId: String? = null,
+    val coverArt: String? = null,
+    val year: Int? = null,
+    val version: String? = null,
+    val sparrowAlbumGroupId: String? = null,
+    val genre: String? = null,
+    val songCount: Int = 0,
+    val duration: Int = 0,
+    val song: List<Track> = emptyList(),
+)
+
+@Serializable
+data class Track(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val album: String = "",
+    val albumId: String? = null,
+    val coverArt: String? = null,
+    val duration: Int = 0,
+    val track: Int = 0,
+    val discNumber: Int = 0,
+    val starred: String? = null,
+    val suffix: String? = null,
+    val contentType: String? = null,
+    val year: Int? = null,
+    val userRating: Int? = null,
+    val bitRate: Int? = null,
+    val samplingRate: Int? = null,
+    val bitDepth: Int? = null,
+)
+
+@Serializable data class Genre(val value: String, val songCount: Int = 0, val albumCount: Int = 0)
+
+@Serializable
+data class SearchResult(
+    val artist: List<Artist> = emptyList(),
+    val album: List<Album> = emptyList(),
+    val song: List<Track> = emptyList(),
+)
+
+@Serializable data class Extension(val name: String, val versions: List<Int>)
+
+@Serializable
+data class User(
+    val username: String,
+    val email: String? = null,
+    val adminRole: Boolean = false,
+    val streamRole: Boolean = false,
+    val downloadRole: Boolean = false,
+)
+
+@Serializable
+data class ScanStatus(val scanning: Boolean, val count: Long = 0, val error: String? = null)
+
+@Serializable
+data class PlayQueue(
+    val entry: List<Track> = emptyList(),
+    val current: String? = null,
+    val currentIndex: Int? = null,
+    val position: Long = 0,
+)
+
+@Serializable
+data class Playlist(
+    val id: String,
+    val name: String,
+    val songCount: Int = 0,
+    val duration: Int = 0,
+    val entry: List<Track> = emptyList(),
+)

@@ -1,0 +1,294 @@
+package com.sidpatchy.sparrow.opensubsonic
+
+import io.ktor.client.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import kotlinx.serialization.json.*
+
+sealed interface Credentials {
+    class ApiKey(val key: String) : Credentials
+
+    class Password(val username: String, val password: String) : Credentials
+
+    class LegacyPassword(val username: String, val password: String) : Credentials
+
+    class Bearer(val token: String) : Credentials
+}
+
+internal expect fun passwordToken(password: String): Pair<String, String>
+
+class SubsonicException(val code: Int, message: String) : Exception(message)
+
+class HttpFailure(val status: Int) : Exception("Server returned HTTP $status")
+
+/** Owns no transport resources. Close the supplied HttpClient when finished. */
+class OpenSubsonicClient(
+    server: String,
+    val http: HttpClient,
+    val credentials: Credentials,
+    private val clientName: String = "Sparrow",
+    private val apiVersion: String = "1.16.1",
+) {
+    val baseUrl = server.trimEnd('/')
+    val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
+
+    init {
+        require(baseUrl.startsWith("https://") || baseUrl.startsWith("http://")) {
+            "Enter a complete server URL"
+        }
+        val url = Url(baseUrl)
+        require(
+            url.protocol == URLProtocol.HTTPS ||
+                (url.protocol == URLProtocol.HTTP &&
+                    url.host in listOf("localhost", "127.0.0.1", "::1"))
+        ) {
+            "Use HTTPS for remote servers"
+        }
+        require(
+            url.user == null &&
+                url.password == null &&
+                url.parameters.isEmpty() &&
+                url.fragment.isEmpty()
+        ) {
+            "Enter a server base URL"
+        }
+    }
+
+    private suspend fun authentication(): List<Pair<String, String>> =
+        when (val auth = credentials) {
+            is Credentials.ApiKey -> listOf("apiKey" to auth.key)
+            is Credentials.Password -> {
+                val (salt, token) = passwordToken(auth.password)
+                listOf("u" to auth.username, "s" to salt, "t" to token)
+            }
+            is Credentials.LegacyPassword ->
+                listOf(
+                    "u" to auth.username,
+                    "p" to "enc:" + auth.password.encodeToByteArray().toHexString(),
+                )
+            is Credentials.Bearer -> emptyList()
+        }
+
+    fun HttpRequestBuilder.authenticate() {
+        if (credentials is Credentials.Bearer) bearerAuth(credentials.token)
+    }
+
+    private suspend fun parameters(args: List<Pair<String, String>>, authenticated: Boolean) =
+        listOf("v" to apiVersion, "c" to clientName, "f" to "json") +
+            args +
+            if (authenticated) authentication() else emptyList()
+
+    /** Escape hatch for any documented OpenSubsonic endpoint, including future extensions. */
+    suspend fun call(
+        method: String,
+        args: List<Pair<String, String>> = emptyList(),
+        write: Boolean = false,
+        authenticated: Boolean = true,
+    ): JsonObject {
+        require(method.matches(Regex("[A-Za-z][A-Za-z0-9]*")))
+        val params = parameters(args, authenticated)
+        val response =
+            if (write)
+                http.submitForm(
+                    "$baseUrl/rest/$method.view",
+                    Parameters.build { params.forEach { (k, v) -> append(k, v) } },
+                ) {
+                    if (authenticated) authenticate()
+                }
+            else
+                http.get("$baseUrl/rest/$method.view") {
+                    url { params.forEach { (k, v) -> parameters.append(k, v) } }
+                    if (authenticated) authenticate()
+                }
+        if (!response.status.isSuccess()) throw HttpFailure(response.status.value)
+        val envelope =
+            json
+                .parseToJsonElement(response.bodyAsText())
+                .jsonObject
+                .getValue("subsonic-response")
+                .jsonObject
+        if (envelope["status"]?.jsonPrimitive?.content != "ok") {
+            val error = envelope["error"]?.jsonObject
+            throw SubsonicException(
+                error?.get("code")?.jsonPrimitive?.intOrNull ?: 0,
+                error?.get("message")?.jsonPrimitive?.content ?: "Subsonic request failed",
+            )
+        }
+        return envelope
+    }
+
+    inline fun <reified T> decode(element: JsonElement): T = json.decodeFromJsonElement(element)
+
+    inline fun <reified T> JsonObject.field(name: String): T = decode(getValue(name))
+
+    inline fun <reified T> JsonObject.items(name: String): List<T> =
+        get(name)?.let { decode<List<T>>(it) } ?: emptyList()
+
+    suspend fun ping() {
+        call("ping")
+    }
+
+    suspend fun tokenUsername(): String =
+        call("tokenInfo")
+            .getValue("tokenInfo")
+            .jsonObject
+            .getValue("username")
+            .jsonPrimitive
+            .content
+
+    private var formPost = false
+
+    suspend fun extensions(): List<Extension> =
+        call("getOpenSubsonicExtensions", authenticated = false)
+            .items<Extension>("openSubsonicExtensions")
+            .also { formPost = it.any { extension -> extension.name == "formPost" } }
+
+    private suspend fun mutate(method: String, args: List<Pair<String, String>> = emptyList()) =
+        call(method, args, write = formPost)
+
+    suspend fun artists(): List<Artist> =
+        call("getArtists").getValue("artists").jsonObject.items<JsonObject>("index").flatMap {
+            it.items<Artist>("artist")
+        }
+
+    suspend fun artist(id: String): Artist = call("getArtist", listOf("id" to id)).field("artist")
+
+    suspend fun album(id: String): Album = call("getAlbum", listOf("id" to id)).field("album")
+
+    suspend fun albums(type: String = "newest", size: Int = 50, offset: Int = 0): List<Album> =
+        call("getAlbumList2", listOf("type" to type, "size" to "$size", "offset" to "$offset"))
+            .getValue("albumList2")
+            .jsonObject
+            .items("album")
+
+    suspend fun search(query: String): SearchResult =
+        call("search3", listOf("query" to query)).field("searchResult3")
+
+    suspend fun tracks(size: Int = 100, offset: Int = 0): List<Track> =
+        call(
+                "search3",
+                listOf(
+                    "query" to "",
+                    "artistCount" to "0",
+                    "albumCount" to "0",
+                    "songCount" to "$size",
+                    "songOffset" to "$offset",
+                ),
+            )
+            .getValue("searchResult3")
+            .jsonObject
+            .items("song")
+
+    suspend fun genres(): List<Genre> =
+        call("getGenres").getValue("genres").jsonObject.items("genre")
+
+    suspend fun genreTracks(genre: String): List<Track> =
+        call("getSongsByGenre", listOf("genre" to genre, "count" to "100"))
+            .getValue("songsByGenre")
+            .jsonObject
+            .items("song")
+
+    suspend fun similarTracks(id: String, count: Int = 20): List<Track> =
+        call("getSonicSimilarTracks", listOf("id" to id, "count" to "$count"))
+            .items<JsonObject>("sonicMatch")
+            .map { it.field("entry") }
+
+    suspend fun rate(id: String, rating: Int) {
+        mutate("setRating", listOf("id" to id, "rating" to "$rating"))
+    }
+
+    suspend fun user(username: String): User =
+        call("getUser", listOf("username" to username)).field("user")
+
+    suspend fun users(): List<User> = call("getUsers").getValue("users").jsonObject.items("user")
+
+    suspend fun createUser(username: String, password: String, email: String) {
+        mutate(
+            "createUser",
+            listOf(
+                "username" to username,
+                "password" to password,
+                "email" to email,
+                "streamRole" to "true",
+            ),
+        )
+    }
+
+    suspend fun updateUser(username: String, roles: Map<String, Boolean>) {
+        mutate(
+            "updateUser",
+            listOf("username" to username) + roles.map { it.key to it.value.toString() },
+        )
+    }
+
+    suspend fun deleteUser(username: String) {
+        mutate("deleteUser", listOf("username" to username))
+    }
+
+    suspend fun scanStatus(): ScanStatus = call("getScanStatus").field("scanStatus")
+
+    suspend fun startScan(): ScanStatus = mutate("startScan").field("scanStatus")
+
+    suspend fun queue(indexed: Boolean = false): PlayQueue =
+        call(if (indexed) "getPlayQueueByIndex" else "getPlayQueue")
+            .field(if (indexed) "playQueueByIndex" else "playQueue")
+
+    suspend fun saveQueue(
+        tracks: List<Track>,
+        index: Int,
+        positionMs: Long,
+        indexed: Boolean = false,
+    ) {
+        val current =
+            tracks.getOrNull(index)?.let {
+                listOf(if (indexed) "currentIndex" to "$index" else "current" to it.id)
+            } ?: emptyList()
+        mutate(
+            if (indexed) "savePlayQueueByIndex" else "savePlayQueue",
+            tracks.map { "id" to it.id } + current + ("position" to positionMs.toString()),
+        )
+    }
+
+    suspend fun scrobble(id: String, timeMs: Long, submission: Boolean = true) {
+        mutate("scrobble", listOf("id" to id, "time" to "$timeMs", "submission" to "$submission"))
+    }
+
+    suspend fun playlists(): List<Playlist> =
+        call("getPlaylists").getValue("playlists").jsonObject.items("playlist")
+
+    suspend fun playlist(id: String): Playlist =
+        call("getPlaylist", listOf("id" to id)).field("playlist")
+
+    suspend fun star(id: String, starred: Boolean) {
+        mutate(if (starred) "star" else "unstar", listOf("id" to id))
+    }
+
+    suspend fun streamUrl(id: String, format: String = "raw", offsetSeconds: Long = 0): String {
+        val args =
+            parameters(
+                listOf("id" to id, "format" to format) +
+                    (if (offsetSeconds > 0) listOf("timeOffset" to "$offsetSeconds")
+                    else emptyList()),
+                true,
+            )
+        return URLBuilder("$baseUrl/rest/stream.view")
+            .apply { args.forEach { (k, v) -> parameters.append(k, v) } }
+            .buildString()
+    }
+
+    suspend fun coverArt(id: String, size: Int = 300): ByteArray {
+        val args = parameters(listOf("id" to id, "size" to "$size"), true)
+        val response =
+            http.get("$baseUrl/rest/getCoverArt.view") {
+                url { args.forEach { (k, v) -> parameters.append(k, v) } }
+                authenticate()
+            }
+        if (!response.status.isSuccess()) throw HttpFailure(response.status.value)
+        return response.readRawBytes()
+    }
+}
