@@ -26,7 +26,13 @@ data class Album(
     val songCount: Int = 0,
     val duration: Int = 0,
     val song: List<Track> = emptyList(),
+    val originalReleaseDate: ReleaseDate? = null,
+    val releaseTypes: List<String> = emptyList(),
+    val sparrowArtistCoverArt: String? = null,
 )
+
+@Serializable
+data class ReleaseDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
 
 @Serializable
 data class Track(

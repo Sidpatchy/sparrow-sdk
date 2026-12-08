@@ -72,6 +72,13 @@ Servers advertising `sparrowPlayerSettings` expose `SparrowClient.sourceSettings
 `serverIdentity()` (public, for checking alternate endpoints), and
 `playerPreferences()`/`setPlayerPreferences()` for account preference sync.
 
+`Album.releaseTypes`, `originalReleaseDate` and `sparrowArtistCoverArt` carry
+release classification, original date and artist portrait metadata. Servers
+advertising `sparrowMetadata` additionally expose `metadata()` and
+`setMetadata()` for administrator-only scoped catalog overrides and portrait
+updates. `metadataSettings()`, `tagPreview()` and `writeTags()` support
+explicit, opt-in track file tag editing independently of catalog saves.
+
 The standalone `examples` module can be run using a server-issued API key:
 
 ```sh

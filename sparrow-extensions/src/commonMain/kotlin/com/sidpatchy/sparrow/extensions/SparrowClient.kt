@@ -28,6 +28,31 @@ data class SourceSettings(val id: String, val local: String = "", val remote: St
 @Serializable data class ServerIdentity(val id: String)
 
 @Serializable
+data class MetadataField(val detected: String? = null, val override: String? = null) {
+    val effective: String?
+        get() = override ?: detected
+}
+
+@Serializable
+data class CatalogMetadata(
+    val scope: String,
+    val id: String,
+    val fields: Map<String, MetadataField>,
+    val detectedPortrait: Boolean = false,
+    val overridePortrait: Boolean = false,
+)
+
+@Serializable data class MetadataSettings(val writeback: Boolean = false)
+
+@Serializable
+data class TagPreview(
+    val path: String,
+    val fields: Map<String, String>,
+    val before: Map<String, String>,
+    val token: String,
+)
+
+@Serializable
 data class LibraryOverview(
     val artists: Int,
     val albums: Int,
@@ -105,6 +130,54 @@ sealed interface DeviceResult {
 }
 
 class SparrowClient(val subsonic: OpenSubsonicClient) {
+    suspend fun metadata(scope: String, id: String): CatalogMetadata =
+        with(subsonic) {
+            call("getSparrowMetadata", listOf("scope" to scope, "id" to id)).field("metadata")
+        }
+
+    suspend fun setMetadata(
+        scope: String,
+        id: String,
+        fields: Map<String, String> = emptyMap(),
+        revert: Set<String> = emptySet(),
+        portrait: String? = null,
+        revertPortrait: Boolean = false,
+    ): CatalogMetadata =
+        with(subsonic) {
+            call(
+                    "setSparrowMetadata",
+                    listOf("scope" to scope, "id" to id) +
+                        fields.map { "field" to "${it.key}=${it.value}" } +
+                        revert.map { "revert" to it } +
+                        listOfNotNull(
+                            portrait?.let { "portrait" to it },
+                            "revertPortrait" to revertPortrait.toString(),
+                        ),
+                    write = true,
+                )
+                .field("metadata")
+        }
+
+    suspend fun metadataSettings(): MetadataSettings =
+        with(subsonic) { call("getSparrowMetadataSettings").field("metadataSettings") }
+
+    suspend fun setMetadataSettings(writeback: Boolean): MetadataSettings =
+        with(subsonic) {
+            call(
+                    "setSparrowMetadataSettings",
+                    listOf("writeback" to writeback.toString()),
+                    write = true,
+                )
+                .field("metadataSettings")
+        }
+
+    suspend fun tagPreview(id: String): TagPreview =
+        with(subsonic) { call("getSparrowTagPreview", listOf("id" to id)).field("tagPreview") }
+
+    suspend fun writeTags(id: String, token: String) {
+        subsonic.call("writeSparrowTags", listOf("id" to id, "token" to token), write = true)
+    }
+
     suspend fun sourceSettings(): SourceSettings =
         with(subsonic) { call("getSparrowSource").field("source") }
 
