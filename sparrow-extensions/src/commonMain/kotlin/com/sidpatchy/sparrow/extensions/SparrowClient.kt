@@ -229,6 +229,48 @@ sealed interface DeviceResult {
 }
 
 class SparrowClient(val subsonic: OpenSubsonicClient) {
+    suspend fun setupRequired(): Boolean =
+        subsonic
+            .call("getSparrowSetup", authenticated = false)
+            .getValue("setup")
+            .jsonObject
+            .getValue("required")
+            .jsonPrimitive
+            .boolean
+
+    suspend fun completeSetup(code: String, username: String, password: String) {
+        subsonic.call(
+            "completeSparrowSetup",
+            listOf("code" to code, "username" to username, "password" to password),
+            write = true,
+            authenticated = false,
+        )
+    }
+
+    /**
+     * POST the standalone database as application/octet-stream; include the filename query
+     * parameter.
+     */
+    suspend fun plexUploadUrl(source: String): String =
+        subsonic.binaryUrl("uploadSparrowPlexImport", listOf("source" to source))
+
+    fun decodePlexUpload(response: String): PlexImportStatus {
+        val envelope =
+            subsonic.json
+                .parseToJsonElement(response)
+                .jsonObject
+                .getValue("subsonic-response")
+                .jsonObject
+        if (envelope["status"]?.jsonPrimitive?.content != "ok") {
+            val error = envelope["error"]?.jsonObject
+            throw SubsonicException(
+                error?.get("code")?.jsonPrimitive?.intOrNull ?: 0,
+                error?.get("message")?.jsonPrimitive?.content ?: "Plex upload failed",
+            )
+        }
+        return subsonic.decode(envelope.getValue("plexImport"))
+    }
+
     suspend fun listeningChart(
         kind: String,
         period: String = "all",
