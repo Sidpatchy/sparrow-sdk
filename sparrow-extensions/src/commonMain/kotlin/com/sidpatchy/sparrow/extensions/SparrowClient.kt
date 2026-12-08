@@ -58,6 +58,85 @@ data class ArtistMerge(val artist: Artist, val mergedArtists: List<Artist> = emp
 @Serializable data class MetadataSettings(val writeback: Boolean = false)
 
 @Serializable
+data class RankedMusic(
+    val name: String,
+    val artist: String = "",
+    val plays: Long,
+    val releaseYear: Int? = null,
+    val artistItem: Artist? = null,
+    val albumItem: Album? = null,
+    val trackItem: Track? = null,
+)
+
+@Serializable
+data class ListeningChart(val items: List<RankedMusic>, val period: String, val kind: String)
+
+@Serializable
+data class PlexActivityBucket(
+    val source: String,
+    val deviceId: String? = null,
+    val timespan: Int? = null,
+    val at: Long? = null,
+    val plays: Long? = null,
+    val duration: Long? = null,
+)
+
+@Serializable data class PlexActivity(val buckets: List<PlexActivityBucket> = emptyList())
+
+@Serializable
+data class PlexLibrary(val id: Long, val name: String, val tracks: Long, val plays: Long)
+
+@Serializable
+data class PlexAccount(
+    val accountId: String,
+    val name: String? = null,
+    val musicPlays: Long = 0,
+    val ownedPlaylists: Long = 0,
+    val mappedUsername: String? = null,
+)
+
+@Serializable data class PlexProfile(val username: String, val status: String)
+
+@Serializable
+data class PlexTableCoverage(val table: String, val coverage: String, val rows: Long? = null)
+
+@Serializable data class PlexLibraryRoot(val libraryId: Long, val path: String)
+
+@Serializable
+data class PlexInventory(
+    val source: String,
+    val plexAccounts: List<PlexAccount>,
+    val sparrowProfiles: List<PlexProfile>,
+    val savedMappings: Map<String, String> = emptyMap(),
+    val libraries: List<PlexLibrary>,
+    val unassignedPlays: Long = 0,
+    val tables: List<PlexTableCoverage>,
+    val integrity: String = "",
+    val roots: List<PlexLibraryRoot> = emptyList(),
+)
+
+@Serializable
+data class PlexImportMapping(
+    val source: String,
+    val users: Map<String, String>,
+    val paths: Map<String, String>,
+    val sections: Set<Long>,
+    val includeUnassigned: Boolean,
+)
+
+@Serializable
+data class PlexImportStatus(
+    val id: String,
+    val state: String,
+    val checksum: String,
+    val bytes: Long,
+    val filename: String,
+    val inventory: PlexInventory,
+    val report: Map<String, Map<String, Long>> = emptyMap(),
+    val error: String? = null,
+)
+
+@Serializable
 data class TagPreview(
     val path: String,
     val fields: Map<String, String>,
@@ -92,7 +171,14 @@ data class Waveform(
 )
 
 @Serializable
-data class ListeningStats(val serverPlays: Long, val plexPlays: Long, val datedPlexPlays: Long)
+data class ListeningStats(
+    val serverPlays: Long,
+    val plexPlays: Long,
+    val datedPlexPlays: Long,
+    val plexSkips: Long = 0,
+    val plexRatedItems: Long = 0,
+    val plexResumeItems: Long = 0,
+)
 
 @Serializable
 data class AlbumPlays(val groupId: String? = null, val album: String? = null, val plays: Long)
@@ -143,6 +229,62 @@ sealed interface DeviceResult {
 }
 
 class SparrowClient(val subsonic: OpenSubsonicClient) {
+    suspend fun listeningChart(
+        kind: String,
+        period: String = "all",
+        releaseFrom: Int? = null,
+        releaseTo: Int? = null,
+    ): ListeningChart =
+        with(subsonic) {
+            call(
+                    "getSparrowListeningChart",
+                    listOf("kind" to kind, "period" to period) +
+                        listOfNotNull(
+                            releaseFrom?.let { "releaseFrom" to it.toString() },
+                            releaseTo?.let { "releaseTo" to it.toString() },
+                        ),
+                )
+                .field("listeningChart")
+        }
+
+    suspend fun listeningActivity(): PlexActivity =
+        with(subsonic) { call("getSparrowListeningActivity").field("listeningActivity") }
+
+    suspend fun inspectPlexImport(path: String, source: String): PlexImportStatus =
+        with(subsonic) {
+            call(
+                    "inspectSparrowPlexImport",
+                    listOf("path" to path, "source" to source),
+                    write = true,
+                )
+                .field("plexImport")
+        }
+
+    suspend fun previewPlexImport(id: String, mapping: PlexImportMapping): PlexImportStatus =
+        with(subsonic) {
+            call(
+                    "previewSparrowPlexImport",
+                    listOf(
+                        "id" to id,
+                        "mapping" to Json.encodeToString(PlexImportMapping.serializer(), mapping),
+                    ),
+                    write = true,
+                )
+                .field("plexImport")
+        }
+
+    suspend fun commitPlexImport(id: String): PlexImportStatus =
+        with(subsonic) {
+            call("commitSparrowPlexImport", listOf("id" to id), write = true).field("plexImport")
+        }
+
+    suspend fun plexImportStatus(id: String): PlexImportStatus =
+        with(subsonic) { call("getSparrowPlexImport", listOf("id" to id)).field("plexImport") }
+
+    suspend fun cancelPlexImport(id: String) {
+        subsonic.call("cancelSparrowPlexImport", listOf("id" to id), write = true)
+    }
+
     suspend fun artistMerge(id: String): ArtistMerge =
         with(subsonic) { call("getSparrowArtistMerge", listOf("id" to id)).field("artistMerge") }
 

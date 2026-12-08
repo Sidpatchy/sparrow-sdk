@@ -55,6 +55,9 @@ data class Track(
     val bitDepth: Int? = null,
     val size: Long? = null,
     val artistId: String? = null,
+    val sparrowWaveform: String? = null,
+    val sparrowSkipCount: Long? = null,
+    val sparrowResumeOffset: Long? = null,
 )
 
 @Serializable data class Genre(val value: String, val songCount: Int = 0, val albumCount: Int = 0)
