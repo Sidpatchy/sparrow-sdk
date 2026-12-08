@@ -40,6 +40,16 @@ data class CatalogMetadata(
     val fields: Map<String, MetadataField>,
     val detectedPortrait: Boolean = false,
     val overridePortrait: Boolean = false,
+    val artworkOptions: List<ArtworkOption> = emptyList(),
+    val selectedArtwork: String? = null,
+)
+
+@Serializable
+data class ArtworkOption(
+    val id: String,
+    val label: String,
+    val source: String,
+    val coverArt: String,
 )
 
 @Serializable data class MetadataSettings(val writeback: Boolean = false)
@@ -142,6 +152,8 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
         revert: Set<String> = emptySet(),
         portrait: String? = null,
         revertPortrait: Boolean = false,
+        artworkOption: String? = null,
+        revertArtwork: Boolean = false,
     ): CatalogMetadata =
         with(subsonic) {
             call(
@@ -152,10 +164,22 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
                         listOfNotNull(
                             portrait?.let { "portrait" to it },
                             "revertPortrait" to revertPortrait.toString(),
+                            artworkOption?.let { "artworkOption" to it },
+                            "revertArtwork" to revertArtwork.toString(),
                         ),
                     write = true,
                 )
                 .field("metadata")
+        }
+
+    suspend fun refreshMetadata(scope: String? = null, id: String? = null): ScanStatus =
+        with(subsonic) {
+            call(
+                    "refreshSparrowMetadata",
+                    listOfNotNull(scope?.let { "scope" to it }, id?.let { "id" to it }),
+                    write = true,
+                )
+                .field("scanStatus")
         }
 
     suspend fun metadataSettings(): MetadataSettings =
