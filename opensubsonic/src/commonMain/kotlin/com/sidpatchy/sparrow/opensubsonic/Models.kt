@@ -69,6 +69,7 @@ data class User(
     val adminRole: Boolean = false,
     val streamRole: Boolean = false,
     val downloadRole: Boolean = false,
+    val maxBitRate: Int = 0,
 )
 
 @Serializable

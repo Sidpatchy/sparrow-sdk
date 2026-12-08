@@ -35,6 +35,7 @@ class OpenSubsonicClient(
     val credentials: Credentials,
     private val clientName: String = "Sparrow",
     private val apiVersion: String = "1.16.1",
+    private val allowInsecureLan: Boolean = false,
 ) {
     val baseUrl = server.trimEnd('/')
     val json = Json {
@@ -50,7 +51,8 @@ class OpenSubsonicClient(
         require(
             url.protocol == URLProtocol.HTTPS ||
                 (url.protocol == URLProtocol.HTTP &&
-                    url.host in listOf("localhost", "127.0.0.1", "::1"))
+                    (url.host in listOf("localhost", "127.0.0.1", "::1") ||
+                        allowInsecureLan && isPrivateNetworkHost(url.host)))
         ) {
             "Use HTTPS for remote servers"
         }
@@ -283,11 +285,17 @@ class OpenSubsonicClient(
         mutate(if (starred) "star" else "unstar", listOf("id" to id))
     }
 
-    suspend fun streamUrl(id: String, format: String = "raw", offsetSeconds: Long = 0): String {
+    suspend fun streamUrl(
+        id: String,
+        format: String = "raw",
+        offsetSeconds: Long = 0,
+        maxBitRate: Int = 0,
+    ): String {
         return binaryUrl(
             "stream",
             listOf("id" to id, "format" to format) +
-                (if (offsetSeconds > 0) listOf("timeOffset" to "$offsetSeconds") else emptyList()),
+                (if (offsetSeconds > 0) listOf("timeOffset" to "$offsetSeconds") else emptyList()) +
+                (if (maxBitRate > 0) listOf("maxBitRate" to "$maxBitRate") else emptyList()),
         )
     }
 
@@ -312,4 +320,22 @@ class OpenSubsonicClient(
         if (!response.status.isSuccess()) throw HttpFailure(response.status.value)
         return response.readRawBytes()
     }
+}
+
+/** Plain HTTP is permitted on explicitly opted-in private network addresses only. */
+private fun isPrivateNetworkHost(host: String): Boolean {
+    val name = host.lowercase().trim('[', ']')
+    val labels = name.split('.')
+    val parts = labels.mapNotNull { it.toIntOrNull() }
+    return name.endsWith(".local") ||
+        name == "::1" ||
+        ':' in name &&
+            (name.startsWith("fc") || name.startsWith("fd") || name.startsWith("fe80:")) ||
+        labels.size == 4 &&
+            parts.size == 4 &&
+            parts.all { it in 0..255 } &&
+            (parts[0] in listOf(10, 127) ||
+                parts[0] == 192 && parts[1] == 168 ||
+                parts[0] == 172 && parts[1] in 16..31 ||
+                parts[0] == 169 && parts[1] == 254)
 }

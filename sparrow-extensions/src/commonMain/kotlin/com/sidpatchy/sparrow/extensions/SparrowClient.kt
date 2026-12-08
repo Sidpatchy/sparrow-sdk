@@ -23,6 +23,11 @@ data class AlbumGroup(
 @Serializable data class LibrarySettings(val roots: List<String>, val operatorManaged: Boolean)
 
 @Serializable
+data class SourceSettings(val id: String, val local: String = "", val remote: String = "")
+
+@Serializable data class ServerIdentity(val id: String)
+
+@Serializable
 data class LibraryOverview(
     val artists: Int,
     val albums: Int,
@@ -100,6 +105,52 @@ sealed interface DeviceResult {
 }
 
 class SparrowClient(val subsonic: OpenSubsonicClient) {
+    suspend fun sourceSettings(): SourceSettings =
+        with(subsonic) { call("getSparrowSource").field("source") }
+
+    suspend fun setSource(local: String, remote: String): SourceSettings =
+        with(subsonic) {
+            call("setSparrowSource", listOf("local" to local, "remote" to remote), write = true)
+                .field("source")
+        }
+
+    suspend fun serverIdentity(): ServerIdentity =
+        with(subsonic) {
+            call("getSparrowServerIdentity", authenticated = false).field("serverIdentity")
+        }
+
+    suspend fun playerPreferences(
+        username: String? = null,
+        defaults: Boolean = false,
+    ): Map<String, String> =
+        with(subsonic) {
+            call(
+                    "getSparrowPlayerPreferences",
+                    listOfNotNull(
+                        username?.let { "username" to it },
+                        "defaults" to defaults.toString(),
+                    ),
+                )
+                .field("preferences")
+        }
+
+    suspend fun setPlayerPreferences(
+        values: Map<String, String>,
+        username: String? = null,
+        defaults: Boolean = false,
+    ): Map<String, String> =
+        with(subsonic) {
+            call(
+                    "setSparrowPlayerPreferences",
+                    listOfNotNull(
+                        username?.let { "username" to it },
+                        "defaults" to defaults.toString(),
+                    ) + values.map { "preference" to "${it.key}=${it.value}" },
+                    write = true,
+                )
+                .field("preferences")
+        }
+
     suspend fun downloadUrl(id: String, format: String, kbps: Int): String {
         require(format in setOf("opus", "mp3") && kbps in 32..320)
         return subsonic.binaryUrl(
