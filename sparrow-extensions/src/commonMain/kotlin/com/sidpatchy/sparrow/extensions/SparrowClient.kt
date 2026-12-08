@@ -52,6 +52,9 @@ data class ArtworkOption(
     val coverArt: String,
 )
 
+@Serializable
+data class ArtistMerge(val artist: Artist, val mergedArtists: List<Artist> = emptyList())
+
 @Serializable data class MetadataSettings(val writeback: Boolean = false)
 
 @Serializable
@@ -140,6 +143,29 @@ sealed interface DeviceResult {
 }
 
 class SparrowClient(val subsonic: OpenSubsonicClient) {
+    suspend fun artistMerge(id: String): ArtistMerge =
+        with(subsonic) { call("getSparrowArtistMerge", listOf("id" to id)).field("artistMerge") }
+
+    suspend fun mergeArtist(primaryId: String, artistId: String): ArtistMerge =
+        with(subsonic) {
+            call(
+                    "setSparrowArtistMerge",
+                    listOf("id" to primaryId, "mergeId" to artistId),
+                    write = true,
+                )
+                .field("artistMerge")
+        }
+
+    suspend fun separateArtist(primaryId: String, artistId: String): ArtistMerge =
+        with(subsonic) {
+            call(
+                    "setSparrowArtistMerge",
+                    listOf("id" to primaryId, "separateId" to artistId),
+                    write = true,
+                )
+                .field("artistMerge")
+        }
+
     suspend fun metadata(scope: String, id: String): CatalogMetadata =
         with(subsonic) {
             call("getSparrowMetadata", listOf("scope" to scope, "id" to id)).field("metadata")
