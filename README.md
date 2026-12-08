@@ -61,10 +61,16 @@ suspend fun main() {
 `Credentials.Password` uses standard salted-token authentication;
 `Credentials.LegacyPassword` is available for older servers. `Credentials.Bearer`
 supports Sparrow's Authentik tokens. Remote connections require HTTPS; loopback
-HTTP is supported. `streamUrl()` returns an authenticated URL; treat it as a
+HTTP is supported. Set `allowInsecureLan = true` explicitly to connect to private
+network addresses over HTTP. Public HTTP endpoints are still rejected.
+`streamUrl()` accepts an optional `maxBitRate` in kbps and returns an authenticated URL; treat it as a
 secret, and use the Authorization header for bearer authentication. The supplied
 `desktopHttpClient()` disables redirects to avoid forwarding credentials to
 another origin.
+
+Servers advertising `sparrowPlayerSettings` expose `SparrowClient.sourceSettings()`,
+`serverIdentity()` (public, for checking alternate endpoints), and
+`playerPreferences()`/`setPlayerPreferences()` for account preference sync.
 
 The standalone `examples` module can be run using a server-issued API key:
 
