@@ -47,6 +47,8 @@ data class Track(
     val bitRate: Int? = null,
     val samplingRate: Int? = null,
     val bitDepth: Int? = null,
+    val size: Long? = null,
+    val artistId: String? = null,
 )
 
 @Serializable data class Genre(val value: String, val songCount: Int = 0, val albumCount: Int = 0)
@@ -87,4 +89,6 @@ data class Playlist(
     val songCount: Int = 0,
     val duration: Int = 0,
     val entry: List<Track> = emptyList(),
+    val owner: String? = null,
+    val readonly: Boolean = false,
 )

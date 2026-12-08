@@ -15,6 +15,9 @@ sealed interface Credentials {
     class LegacyPassword(val username: String, val password: String) : Credentials
 
     class Bearer(val token: String) : Credentials
+
+    /** Uses a session cookie supplied by the browser's same-origin transport. */
+    class CookieSession(val username: String? = null) : Credentials
 }
 
 internal expect fun passwordToken(password: String): Pair<String, String>
@@ -22,6 +25,8 @@ internal expect fun passwordToken(password: String): Pair<String, String>
 class SubsonicException(val code: Int, message: String) : Exception(message)
 
 class HttpFailure(val status: Int) : Exception("Server returned HTTP $status")
+
+class TransportUnavailable(cause: Throwable) : Exception("Server unreachable", cause)
 
 /** Owns no transport resources. Close the supplied HttpClient when finished. */
 class OpenSubsonicClient(
@@ -72,6 +77,8 @@ class OpenSubsonicClient(
                     "p" to "enc:" + auth.password.encodeToByteArray().toHexString(),
                 )
             is Credentials.Bearer -> emptyList()
+            is Credentials.CookieSession ->
+                auth.username?.let { listOf("sessionUser" to it) }.orEmpty()
         }
 
     fun HttpRequestBuilder.authenticate() {
@@ -264,20 +271,34 @@ class OpenSubsonicClient(
     suspend fun playlist(id: String): Playlist =
         call("getPlaylist", listOf("id" to id)).field("playlist")
 
+    suspend fun createPlaylist(name: String, tracks: List<Track>) {
+        mutate("createPlaylist", listOf("name" to name) + tracks.map { "songId" to it.id })
+    }
+
+    suspend fun addToPlaylist(id: String, tracks: List<Track>) {
+        mutate("updatePlaylist", listOf("playlistId" to id) + tracks.map { "songIdToAdd" to it.id })
+    }
+
     suspend fun star(id: String, starred: Boolean) {
         mutate(if (starred) "star" else "unstar", listOf("id" to id))
     }
 
     suspend fun streamUrl(id: String, format: String = "raw", offsetSeconds: Long = 0): String {
-        val args =
-            parameters(
-                listOf("id" to id, "format" to format) +
-                    (if (offsetSeconds > 0) listOf("timeOffset" to "$offsetSeconds")
-                    else emptyList()),
-                true,
-            )
-        return URLBuilder("$baseUrl/rest/stream.view")
-            .apply { args.forEach { (k, v) -> parameters.append(k, v) } }
+        return binaryUrl(
+            "stream",
+            listOf("id" to id, "format" to format) +
+                (if (offsetSeconds > 0) listOf("timeOffset" to "$offsetSeconds") else emptyList()),
+        )
+    }
+
+    suspend fun downloadUrl(id: String): String = binaryUrl("download", listOf("id" to id))
+
+    /** URL for a binary endpoint. Bearer callers must also send the Authorization header. */
+    suspend fun binaryUrl(method: String, args: List<Pair<String, String>>): String {
+        require(method.matches(Regex("[A-Za-z][A-Za-z0-9]*")))
+        val params = parameters(args, true)
+        return URLBuilder("$baseUrl/rest/$method.view")
+            .apply { params.forEach { (k, v) -> parameters.append(k, v) } }
             .buildString()
     }
 

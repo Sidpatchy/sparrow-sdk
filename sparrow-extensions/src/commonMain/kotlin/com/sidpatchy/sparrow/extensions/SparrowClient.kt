@@ -41,7 +41,12 @@ data class RecentPlay(
 )
 
 @Serializable
-data class Waveform(val peak: List<Float>, val samplingRate: Int? = null, val bitDepth: Int? = null)
+data class Waveform(
+    val peak: List<Float>,
+    val samplingRate: Int? = null,
+    val bitDepth: Int? = null,
+    val loudness: List<Float> = emptyList(),
+)
 
 @Serializable
 data class ListeningStats(val serverPlays: Long, val plexPlays: Long, val datedPlexPlays: Long)
@@ -95,6 +100,36 @@ sealed interface DeviceResult {
 }
 
 class SparrowClient(val subsonic: OpenSubsonicClient) {
+    suspend fun downloadUrl(id: String, format: String, kbps: Int): String {
+        require(format in setOf("opus", "mp3") && kbps in 32..320)
+        return subsonic.binaryUrl(
+            "downloadSparrowAudio",
+            listOf("id" to id, "format" to format, "maxBitRate" to "$kbps"),
+        )
+    }
+
+    suspend fun createBrowserSession(): String =
+        subsonic
+            .call("createSparrowSession", write = true)
+            .getValue("session")
+            .jsonObject
+            .getValue("username")
+            .jsonPrimitive
+            .content
+
+    suspend fun browserSession(): String =
+        subsonic
+            .call("getSparrowSession")
+            .getValue("session")
+            .jsonObject
+            .getValue("username")
+            .jsonPrimitive
+            .content
+
+    suspend fun endBrowserSession() {
+        subsonic.call("deleteSparrowSession", write = true)
+    }
+
     suspend fun libraryOverview(): LibraryOverview =
         with(subsonic) { call("getSparrowLibraryOverview").field("libraryOverview") }
 

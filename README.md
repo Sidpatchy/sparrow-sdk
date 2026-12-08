@@ -15,6 +15,12 @@ using query arguments or form POST when they don't yet have typed convenience me
 as repeated pairs. Protocol errors throw `SubsonicException` with the server
 error code. Discover extensions before selecting optional API features or form POST.
 
+`OpenSubsonicClient.downloadUrl(trackId)` requests the original file. On a server
+advertising `sparrowDownloadTranscoding`, `SparrowClient(client).downloadUrl(trackId,
+"opus", 128)` requests a seekable Opus download at up to 128 kbps; `"mp3"` is
+also supported. Both require the download role. Treat the URLs as credentials:
+fetch them at transfer time and persist the audio, rather than saving the URL.
+
 ## Use from another project
 
 Build locally with JDK 25:

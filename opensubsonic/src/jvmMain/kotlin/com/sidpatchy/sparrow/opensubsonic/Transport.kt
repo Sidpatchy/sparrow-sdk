@@ -2,11 +2,17 @@ package com.sidpatchy.sparrow.opensubsonic
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
 
 fun desktopHttpClient(): HttpClient =
     HttpClient(CIO) {
         followRedirects = false
+        HttpResponseValidator {
+            handleResponseExceptionWithRequest { failure, _ ->
+                if (failure is java.io.IOException) throw TransportUnavailable(failure)
+            }
+        }
         install(HttpTimeout) {
             requestTimeoutMillis = 30_000
             connectTimeoutMillis = 10_000
