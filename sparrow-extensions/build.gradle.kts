@@ -1,10 +1,18 @@
 plugins {
+    id("com.android.kotlin.multiplatform.library")
     kotlin("multiplatform")
     kotlin("plugin.serialization")
     `maven-publish`
 }
 kotlin {
     jvm()
+    android {
+        namespace = "com.sidpatchy.sparrow.extensions"
+        compileSdk = 37
+        minSdk = 26
+    }
+    iosArm64()
+    iosSimulatorArm64()
     wasmJs { browser() }
     jvmToolchain(25)
     sourceSets {

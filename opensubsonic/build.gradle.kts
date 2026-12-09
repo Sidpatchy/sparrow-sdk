@@ -1,10 +1,18 @@
 plugins {
+    id("com.android.kotlin.multiplatform.library")
     kotlin("multiplatform")
     kotlin("plugin.serialization")
     `maven-publish`
 }
 kotlin {
     jvm()
+    android {
+        namespace = "com.sidpatchy.sparrow.opensubsonic"
+        compileSdk = 37
+        minSdk = 26
+    }
+    iosArm64()
+    iosSimulatorArm64()
     wasmJs { browser() }
     jvmToolchain(25)
     sourceSets {
@@ -17,6 +25,11 @@ kotlin {
             implementation("com.appmattus.crypto:cryptohash:2.0.0")
         }
         jvmMain.dependencies { implementation("io.ktor:ktor-client-cio:3.5.0") }
+        androidMain.dependencies { implementation("io.ktor:ktor-client-android:3.5.0") }
+        iosMain.dependencies {
+            implementation("io.ktor:ktor-client-darwin:3.5.0")
+            implementation("com.appmattus.crypto:cryptohash:2.0.0")
+        }
         commonTest.dependencies { implementation(kotlin("test")) }
         jvmTest.dependencies { implementation("io.ktor:ktor-client-mock:3.5.0") }
     }

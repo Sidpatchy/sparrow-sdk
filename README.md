@@ -1,6 +1,6 @@
 # Sparrow SDK
 
-Kotlin Multiplatform libraries for music server integrations. Supported runtimes are desktop JVM (JDK 25) and browser WebAssembly (`wasmJs`); Android and iOS have source-set placeholders.
+Kotlin Multiplatform libraries for music server integrations. Targets include desktop JVM (JDK 25), browser WebAssembly (`wasmJs`), Android (API 26+), and iOS (ARM64 device and simulator). `androidHttpClient()` and `iosHttpClient()` supply the platform Ktor engines.
 
 - `com.sidpatchy.sparrow:opensubsonic` — standard OpenSubsonic authentication,
   extension discovery, music browsing, searching, artwork, stream URLs, playlists,
