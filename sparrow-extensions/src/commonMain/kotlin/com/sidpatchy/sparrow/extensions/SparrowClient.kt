@@ -7,7 +7,8 @@ import io.ktor.http.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
-@Serializable data class AlbumGroupSummary(val id: String, val name: String)
+@Serializable
+data class AlbumGroupSummary(val id: String, val name: String, val album: Album? = null)
 
 @Serializable
 data class AlbumGroup(
@@ -530,8 +531,13 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
         with(subsonic) { call("getSparrowWaveform", listOf("id" to trackId)).field("waveform") }
 
     suspend fun albumGroups(artistId: String): List<AlbumGroupSummary> =
+        albumGroups(artistId, includeAlbums = false)
+
+    suspend fun albumGroups(artistId: String, includeAlbums: Boolean): List<AlbumGroupSummary> =
         with(subsonic) {
-            call("getSparrowAlbumGroups", listOf("artistId" to artistId))
+            val parameters = listOf("artistId" to artistId) +
+                if (includeAlbums) listOf("includeAlbums" to "true") else emptyList()
+            call("getSparrowAlbumGroups", parameters)
                 .getValue("albumGroups")
                 .jsonObject
                 .items("group")
