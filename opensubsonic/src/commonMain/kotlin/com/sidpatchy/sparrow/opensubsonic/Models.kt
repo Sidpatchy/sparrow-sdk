@@ -10,6 +10,7 @@ data class Artist(
     val albumCount: Int = 0,
     val genre: String? = null,
     val album: List<Album> = emptyList(),
+    val sparrowRomanizedName: String? = null,
 )
 
 @Serializable
@@ -29,6 +30,7 @@ data class Album(
     val originalReleaseDate: ReleaseDate? = null,
     val releaseTypes: List<String> = emptyList(),
     val sparrowArtistCoverArt: String? = null,
+    val sparrowRomanizedArtist: String? = null,
 )
 
 @Serializable
@@ -58,6 +60,7 @@ data class Track(
     val sparrowWaveform: String? = null,
     val sparrowSkipCount: Long? = null,
     val sparrowResumeOffset: Long? = null,
+    val sparrowRomanizedArtist: String? = null,
 )
 
 @Serializable data class Genre(val value: String, val songCount: Int = 0, val albumCount: Int = 0)
@@ -82,7 +85,26 @@ data class User(
 )
 
 @Serializable
-data class ScanStatus(val scanning: Boolean, val count: Long = 0, val error: String? = null)
+data class ScanStatus(
+    val scanning: Boolean,
+    val count: Long = 0,
+    val error: String? = null,
+    val phase: String? = null,
+    val startedAt: Long = 0,
+    val finishedAt: Long = 0,
+    val updatedAt: Long = 0,
+    val discovered: Int = 0,
+    val completed: Int = 0,
+    val unchanged: Int = 0,
+    val failed: Int = 0,
+    val phaseCompleted: Int = 0,
+    val phaseTotal: Int = 0,
+    val issueCount: Int = 0,
+    val currentPath: String? = null,
+    val issues: List<ScanIssue> = emptyList(),
+)
+
+@Serializable data class ScanIssue(val phase: String, val path: String, val reason: String)
 
 @Serializable
 data class PlayQueue(

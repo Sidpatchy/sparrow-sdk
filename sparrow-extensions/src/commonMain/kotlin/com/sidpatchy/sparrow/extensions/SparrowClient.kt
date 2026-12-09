@@ -22,6 +22,8 @@ data class AlbumGroup(
 
 @Serializable data class LibrarySettings(val roots: List<String>, val operatorManaged: Boolean)
 
+@Serializable data class ScanSettings(val scanOnStart: Boolean, val onlineMetadata: Boolean)
+
 @Serializable
 data class SourceSettings(val id: String, val local: String = "", val remote: String = "")
 
@@ -66,6 +68,7 @@ data class RankedMusic(
     val artistItem: Artist? = null,
     val albumItem: Album? = null,
     val trackItem: Track? = null,
+    val sparrowRomanizedArtist: String? = null,
 )
 
 @Serializable
@@ -160,6 +163,7 @@ data class RecentPlay(
     val artist: String? = null,
     val album: String? = null,
     val track: Track? = null,
+    val sparrowRomanizedArtist: String? = null,
 )
 
 @Serializable
@@ -523,6 +527,22 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
 
     suspend fun librarySettings(): LibrarySettings =
         with(subsonic) { call("getSparrowLibrarySettings").field("librarySettings") }
+
+    suspend fun scanReport(): ScanStatus =
+        with(subsonic) { call("getSparrowScanReport").field("scanStatus") }
+
+    suspend fun scanSettings(): ScanSettings =
+        with(subsonic) { call("getSparrowScanSettings").field("scanSettings") }
+
+    suspend fun setScanSettings(settings: ScanSettings): ScanSettings =
+        with(subsonic) {
+            call("setSparrowScanSettings",
+                listOf("scanOnStart" to settings.scanOnStart.toString(),
+                    "onlineMetadata" to settings.onlineMetadata.toString()), write = true).field("scanSettings")
+        }
+
+    suspend fun fullScan(): ScanStatus =
+        with(subsonic) { call("startScan", listOf("full" to "true"), write = true).field("scanStatus") }
 
     suspend fun setLibraryRoots(roots: List<String>): LibrarySettings =
         with(subsonic) {
