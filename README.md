@@ -87,3 +87,7 @@ SPARROW_URL=http://127.0.0.1:4040 SPARROW_API_KEY=your-key ./gradlew :examples:r
 
 The player uses an included Gradle build of this repository while both projects
 are being developed, so SDK changes flow directly into the desktop app.
+
+## License
+
+Sparrow SDK is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
