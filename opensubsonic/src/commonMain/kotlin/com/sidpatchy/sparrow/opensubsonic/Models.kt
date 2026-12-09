@@ -107,6 +107,8 @@ data class ScanStatus(
     val issueCount: Int = 0,
     val currentPath: String? = null,
     val issues: List<ScanIssue> = emptyList(),
+    val operation: String? = null,
+    val metadataChecked: Int? = null,
 )
 
 @Serializable data class ScanIssue(val phase: String, val path: String, val reason: String)
