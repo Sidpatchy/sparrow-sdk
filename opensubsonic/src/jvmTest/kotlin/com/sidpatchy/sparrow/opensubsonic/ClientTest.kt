@@ -78,6 +78,23 @@ class ClientTest {
                 OpenSubsonicClient("http://192.168.0.100:4040", http, credential)
             }
             assertFailsWith<IllegalArgumentException> {
+                OpenSubsonicClient("http://100.100.1.2:4040", http, credential)
+            }
+            OpenSubsonicClient(
+                "http://100.100.1.2:4040",
+                http,
+                credential,
+                allowInsecureLan = true,
+            )
+            assertFailsWith<IllegalArgumentException> {
+                OpenSubsonicClient(
+                    "http://100.128.0.1:4040",
+                    http,
+                    credential,
+                    allowInsecureLan = true,
+                )
+            }
+            assertFailsWith<IllegalArgumentException> {
                 OpenSubsonicClient(
                     "http://music.example.com",
                     http,

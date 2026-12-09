@@ -335,6 +335,7 @@ private fun isPrivateNetworkHost(host: String): Boolean {
             parts.size == 4 &&
             parts.all { it in 0..255 } &&
             (parts[0] in listOf(10, 127) ||
+                parts[0] == 100 && parts[1] in 64..127 ||
                 parts[0] == 192 && parts[1] == 168 ||
                 parts[0] == 172 && parts[1] in 16..31 ||
                 parts[0] == 169 && parts[1] == 254)
