@@ -82,6 +82,11 @@ data class User(
     val streamRole: Boolean = false,
     val downloadRole: Boolean = false,
     val maxBitRate: Int = 0,
+    val settingsRole: Boolean = false,
+    val commentRole: Boolean = false,
+    val shareRole: Boolean = false,
+    val jukeboxRole: Boolean = false,
+    val podcastRole: Boolean = false,
 )
 
 @Serializable

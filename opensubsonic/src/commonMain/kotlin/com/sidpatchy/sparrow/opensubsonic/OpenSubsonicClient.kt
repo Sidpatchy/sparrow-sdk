@@ -229,9 +229,14 @@ class OpenSubsonicClient(
     }
 
     suspend fun updateUser(username: String, roles: Map<String, Boolean>) {
+        updateUserPermissions(username, roles)
+    }
+
+    suspend fun updateUserPermissions(username: String, roles: Map<String, Boolean>, maxBitRate: Int? = null) {
         mutate(
             "updateUser",
-            listOf("username" to username) + roles.map { it.key to it.value.toString() },
+            listOf("username" to username) + roles.map { it.key to it.value.toString() } +
+                listOfNotNull(maxBitRate?.let { "maxBitRate" to it.toString() }),
         )
     }
 

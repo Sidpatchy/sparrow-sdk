@@ -22,7 +22,30 @@ data class AlbumGroup(
 
 @Serializable data class LibrarySettings(val roots: List<String>, val operatorManaged: Boolean)
 
-@Serializable data class ScanSettings(val scanOnStart: Boolean, val onlineMetadata: Boolean)
+@Serializable data class ScanSettings(val scanOnStart: Boolean, val onlineMetadata: Boolean, val workers: Int = 1)
+
+@Serializable
+data class ProviderSettings(
+    val musicBrainzUrl: String,
+    val acoustIdUrl: String,
+    val userAgent: String,
+    val publicUrl: String,
+    val acoustIdKeyConfigured: Boolean = false,
+    val fanartKeyConfigured: Boolean = false,
+    val jukeboxEnabled: Boolean = false,
+)
+
+@Serializable
+data class OidcSettings(
+    val enabled: Boolean,
+    val issuer: String,
+    val clientId: String,
+    val clientSecretConfigured: Boolean,
+    val redirectUri: String,
+    val allowedGroup: String,
+    val adminGroup: String,
+    val credentialLifetimeDays: Int,
+)
 
 @Serializable
 data class SourceSettings(val id: String, val local: String = "", val remote: String = "")
@@ -538,8 +561,30 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
         with(subsonic) {
             call("setSparrowScanSettings",
                 listOf("scanOnStart" to settings.scanOnStart.toString(),
-                    "onlineMetadata" to settings.onlineMetadata.toString()), write = true).field("scanSettings")
+                    "onlineMetadata" to settings.onlineMetadata.toString(),
+                    "workers" to settings.workers.toString()), write = true).field("scanSettings")
         }
+
+    suspend fun providerSettings(): ProviderSettings =
+        with(subsonic) { call("getSparrowProviderSettings").field("providerSettings") }
+
+    suspend fun setProviderSettings(values: Map<String, String>): ProviderSettings =
+        with(subsonic) {
+            call("setSparrowProviderSettings", values.toList(), write = true).field("providerSettings")
+        }
+
+    suspend fun podcastDirectory(): String =
+        with(subsonic) { call("getSparrowPodcastStorage").getValue("podcastStorage").jsonObject.getValue("directory").jsonPrimitive.content }
+
+    suspend fun setPodcastDirectory(directory: String): String =
+        with(subsonic) { call("setSparrowPodcastStorage", listOf("directory" to directory), write = true)
+            .getValue("podcastStorage").jsonObject.getValue("directory").jsonPrimitive.content }
+
+    suspend fun oidcSettings(): OidcSettings =
+        with(subsonic) { call("getSparrowOidcSettings").field("oidcSettings") }
+
+    suspend fun setOidcSettings(values: Map<String, String>): OidcSettings =
+        with(subsonic) { call("setSparrowOidcSettings", values.toList(), write = true).field("oidcSettings") }
 
     suspend fun fullScan(): ScanStatus =
         with(subsonic) { call("startScan", listOf("full" to "true"), write = true).field("scanStatus") }
