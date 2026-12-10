@@ -214,6 +214,9 @@ class OpenSubsonicClient(
         mutate("setRating", listOf("id" to id, "rating" to "$rating"))
     }
 
+    suspend fun starredTracks(): List<Track> =
+        call("getStarred2").getValue("starred2").jsonObject.items("song")
+
     suspend fun user(username: String): User =
         call("getUser", listOf("username" to username)).field("user")
 
