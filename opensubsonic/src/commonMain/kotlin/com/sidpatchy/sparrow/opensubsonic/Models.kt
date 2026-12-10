@@ -31,6 +31,8 @@ data class Album(
     val releaseTypes: List<String> = emptyList(),
     val sparrowArtistCoverArt: String? = null,
     val sparrowRomanizedArtist: String? = null,
+    val userRating: Int? = null,
+    val starred: String? = null,
 )
 
 @Serializable
