@@ -23,5 +23,6 @@ kotlin {
         }
         jvmMain.dependencies { implementation("io.ktor:ktor-client-cio:3.5.0") }
         commonTest.dependencies { implementation(kotlin("test")) }
+        jvmTest.dependencies { implementation("io.ktor:ktor-client-mock:3.5.0") }
     }
 }

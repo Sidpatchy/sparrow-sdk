@@ -72,6 +72,15 @@ Servers advertising `sparrowPlayerSettings` expose `SparrowClient.sourceSettings
 `serverIdentity()` (public, for checking alternate endpoints), and
 `playerPreferences()`/`setPlayerPreferences()` for account preference sync.
 
+On servers advertising `sparrowTasteProfile` v1, use `SonicClient.reportListeningEvents()`
+to report observed playback to the signed-in listener's own server. Reuse event IDs on
+retry. `listenedMs` is actual play time, `durationMs` is the track duration (zero if
+unknown), and `occurredAt` is Unix time in milliseconds. Report `complete`, `skip` or
+`stop` and the selection source (`manual`, `queue`, `radio`, `shuffle` or `replay`).
+Keep one `sessionId` for a listening session and include `stationId` when known.
+Don't report queued-but-unheard entries. `tasteProfile()` summarizes the listener's
+evidence; `resetTasteProfile()` clears it independently of scrobbles and ratings.
+
 `Album.releaseTypes`, `originalReleaseDate` and `sparrowArtistCoverArt` carry
 release classification, original date and artist portrait metadata. Servers
 advertising `sparrowMetadata` additionally expose `metadata()` and

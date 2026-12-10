@@ -2,6 +2,7 @@ package com.sidpatchy.sparrow.extensions
 
 import com.sidpatchy.sparrow.opensubsonic.OpenSubsonicClient
 import com.sidpatchy.sparrow.opensubsonic.Track
+import kotlin.jvm.JvmOverloads
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 
@@ -55,12 +56,75 @@ data class SonicRadioBatch(
     val entry: List<Track> = emptyList(),
 )
 
+/** A finished playback observation, not an impression or a queued suggestion. */
+@Serializable
+data class SonicListeningEvent(
+    val eventId: String,
+    val trackId: String,
+    val listenedMs: Long,
+    val durationMs: Long,
+    val occurredAt: Long,
+    val action: String,
+    val source: String,
+    val sessionId: String,
+    val stationId: String? = null,
+)
+
+@Serializable
+data class SonicTasteProfile @JvmOverloads constructor(
+    val events: Long,
+    val tracks: Long,
+    val sessions: Long,
+    val listenedMs: Long,
+    val radioMs: Long,
+    val visualization: SonicTasteVisualization? = null,
+)
+
+@Serializable
+data class SonicTasteVisualization(val tracks: List<SonicTasteTrack>, val genres: List<SonicTasteGenre>)
+
+@Serializable
+data class SonicTasteTrack(val id: String, val title: String, val artist: String, val strength: Double)
+
+@Serializable
+data class SonicTasteGenre(val name: String, val share: Double)
+
 /**
  * Optional Sparrow Sonic API over the same authenticated OpenSubsonic connection.
- * Discover the sparrowSonicManagement, sparrowSonicAnalysis and
- * sparrowSonicDiscovery extensions independently before using their operations.
+ * Discover sparrowSonicManagement, sparrowSonicAnalysis, sparrowSonicDiscovery
+ * and sparrowTasteProfile independently before using their operations.
  */
 class SonicClient(private val subsonic: OpenSubsonicClient) {
+    /**
+     * Requires sparrowTasteProfile v1. Retry using the same immutable events and IDs.
+     * listenedMs measures audible play time; seeking forward or waiting never adds time.
+     * Use a stable sessionId across consecutive listening, and a new ID for each event.
+     */
+    suspend fun reportListeningEvents(events: List<SonicListeningEvent>) {
+        require(events.size in 1..128)
+        require(events.all {
+            validId(it.eventId) && validId(it.trackId) && validId(it.sessionId) &&
+                (it.stationId == null || validId(it.stationId)) &&
+                it.listenedMs >= 0 && it.durationMs >= 0 && it.occurredAt >= 0 &&
+                it.action in listeningActions && it.source in listeningSources
+        }) { "Invalid listening event" }
+        subsonic.call("reportSparrowListeningEvents",
+            listOf("events" to subsonic.json.encodeToString(events)), write = true)
+    }
+
+    suspend fun tasteProfile(): SonicTasteProfile =
+        with(subsonic) { call("getSparrowTasteProfile").field("tasteProfile") }
+
+    /** Older v1 servers return totals and omit the visualization. */
+    suspend fun tasteProfileWithVisualization(): SonicTasteProfile =
+        with(subsonic) {
+            call("getSparrowTasteProfile", listOf("includeVisualization" to "true")).field("tasteProfile")
+        }
+
+    /** Removes learned evidence for the authenticated listener. Play history and ratings are retained. */
+    suspend fun resetTasteProfile(): SonicTasteProfile =
+        with(subsonic) { call("resetSparrowTasteProfile", write = true).field("tasteProfile") }
+
     suspend fun analysisStatus(): SonicAnalysisStatus =
         with(subsonic) { call("getSparrowSonicAnalysisStatus").field("sonicAnalysisStatus") }
 
@@ -140,5 +204,14 @@ class SonicClient(private val subsonic: OpenSubsonicClient) {
         require(count in 1..500)
         require(played.size <= 128 && played.all { it.id.isNotBlank() && it.fraction in 0.0..1.0 })
         return listOf("requestId" to requestId, "count" to "$count", "played" to subsonic.json.encodeToString(played))
+    }
+
+    private companion object {
+        // The wire limit is in Unicode code points; a valid UTF-16 pair counts once.
+        fun validId(id: String) = id.length <= 256 && id.isNotBlank() && id.none(Char::isISOControl) &&
+            id.indices.count { i -> i == 0 || !id[i].isLowSurrogate() || !id[i - 1].isHighSurrogate() } <= 128
+
+        val listeningActions = setOf("complete", "skip", "stop")
+        val listeningSources = setOf("manual", "queue", "radio", "shuffle", "replay")
     }
 }
