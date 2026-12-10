@@ -178,7 +178,17 @@ data class LibraryOverview(
     val tracks: Int,
     val genres: Int,
     val playlists: Int,
-)
+    val favourites: Int? = null,
+) {
+    // Keep the original constructor and copy signatures for already compiled SDK clients.
+    constructor(artists: Int, albums: Int, tracks: Int, genres: Int, playlists: Int) :
+        this(artists, albums, tracks, genres, playlists, null)
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    fun copy(artists: Int = this.artists, albums: Int = this.albums, tracks: Int = this.tracks,
+             genres: Int = this.genres, playlists: Int = this.playlists): LibraryOverview =
+        LibraryOverview(artists, albums, tracks, genres, playlists, favourites)
+}
 
 @Serializable
 data class RecentPlay(

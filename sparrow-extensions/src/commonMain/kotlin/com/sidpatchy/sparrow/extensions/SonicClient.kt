@@ -109,6 +109,18 @@ class SonicClient(private val subsonic: OpenSubsonicClient) {
                 write = true).field("sonicRadio")
         }
 
+    /** Requires sparrowCustomRadio. Variety: 0 = close to seed, 1 = balanced, 2 = explore. */
+    suspend fun startCustomRadio(
+        requestId: String, seedId: String? = null, artistSeedId: String? = null,
+        variety: Int = 1, artistGap: Int = 0, played: List<SonicPlayedTrack> = emptyList(), count: Int = 25,
+    ): SonicRadioBatch = with(subsonic) {
+        require(variety in 0..2 && artistGap in 0..8 && (seedId == null || artistSeedId == null))
+        val args = radioArguments(requestId, played, count) + listOfNotNull(
+            seedId?.let { "seedId" to it }, artistSeedId?.let { "artistSeedId" to it },
+            "variety" to "$variety", "artistGap" to "$artistGap")
+        call("startSparrowRadio", args, write = true).field("sonicRadio")
+    }
+
     /** Continue using the last batch's revision and only playback observed since that batch. */
     suspend fun continueRadio(
         stationId: String,
