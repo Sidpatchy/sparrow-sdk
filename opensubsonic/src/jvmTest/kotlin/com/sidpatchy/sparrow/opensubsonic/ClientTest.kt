@@ -4,6 +4,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.parseQueryString
 import java.security.MessageDigest
@@ -11,6 +14,30 @@ import kotlin.test.*
 import kotlinx.coroutines.runBlocking
 
 class ClientTest {
+    @Test
+    fun artworkRevalidationKeepsTheExistingBinaryApi() = runBlocking {
+        val tag = "\"cover-revision\""
+        val bytes = byteArrayOf(1, 2, 3)
+        val engine = MockEngine { request ->
+            assertEquals("cover", request.url.parameters["id"])
+            assertEquals("128", request.url.parameters["size"])
+            val headers = headersOf(HttpHeaders.ETag, tag)
+            if (request.headers[HttpHeaders.IfNoneMatch] == tag)
+                respond("", HttpStatusCode.NotModified, headers)
+            else respond(bytes, HttpStatusCode.OK, headers)
+        }
+        HttpClient(engine).use { http ->
+            val client = OpenSubsonicClient("https://example.test", http, Credentials.ApiKey("test"))
+            assertContentEquals(bytes, client.coverArt("cover", 128))
+            val response = client.coverArtResponse("cover", 128)
+            assertContentEquals(bytes, response.bytes)
+            assertEquals(tag, response.etag)
+            val unchanged = client.coverArtResponse("cover", 128, tag)
+            assertNull(unchanged.bytes)
+            assertEquals(tag, unchanged.etag)
+        }
+    }
+
     @Test
     fun signedPasswordsAndProtocolErrors() = runBlocking {
         val engine = MockEngine { request ->
