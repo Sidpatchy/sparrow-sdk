@@ -28,6 +28,9 @@ class HttpFailure(val status: Int) : Exception("Server returned HTTP $status")
 
 class TransportUnavailable(cause: Throwable) : Exception("Server unreachable", cause)
 
+/** A null body means the server confirmed the supplied entity tag is still current. */
+data class CoverArtResponse(val bytes: ByteArray?, val etag: String?)
+
 /** Owns no transport resources. Close the supplied HttpClient when finished. */
 class OpenSubsonicClient(
     server: String,
@@ -316,14 +319,21 @@ class OpenSubsonicClient(
     }
 
     suspend fun coverArt(id: String, size: Int = 300): ByteArray {
+        return requireNotNull(coverArtResponse(id, size).bytes)
+    }
+
+    suspend fun coverArtResponse(id: String, size: Int = 300, etag: String? = null): CoverArtResponse {
         val args = parameters(listOf("id" to id, "size" to "$size"), true)
         val response =
             http.get("$baseUrl/rest/getCoverArt.view") {
                 url { args.forEach { (k, v) -> parameters.append(k, v) } }
                 authenticate()
+                if (etag != null) header(HttpHeaders.IfNoneMatch, etag)
             }
+        if (etag != null && response.status == HttpStatusCode.NotModified)
+            return CoverArtResponse(null, response.headers[HttpHeaders.ETag] ?: etag)
         if (!response.status.isSuccess()) throw HttpFailure(response.status.value)
-        return response.readRawBytes()
+        return CoverArtResponse(response.readRawBytes(), response.headers[HttpHeaders.ETag])
     }
 }
 

@@ -534,9 +534,13 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
         albumGroups(artistId, includeAlbums = false)
 
     suspend fun albumGroups(artistId: String, includeAlbums: Boolean): List<AlbumGroupSummary> =
+        albumGroups(artistId, includeAlbums, includeTracks = false)
+
+    suspend fun albumGroups(artistId: String, includeAlbums: Boolean, includeTracks: Boolean): List<AlbumGroupSummary> =
         with(subsonic) {
             val parameters = listOf("artistId" to artistId) +
-                if (includeAlbums) listOf("includeAlbums" to "true") else emptyList()
+                (if (includeAlbums) listOf("includeAlbums" to "true") else emptyList()) +
+                (if (includeTracks) listOf("includeTracks" to "true") else emptyList())
             call("getSparrowAlbumGroups", parameters)
                 .getValue("albumGroups")
                 .jsonObject
