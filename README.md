@@ -72,6 +72,12 @@ Servers advertising `sparrowPlayerSettings` expose `SparrowClient.sourceSettings
 `serverIdentity()` (public, for checking alternate endpoints), and
 `playerPreferences()`/`setPlayerPreferences()` for account preference sync.
 
+Servers advertising `sparrowDiagnostics` v1 accept opted-in `DiagnosticSubmission`
+reports through `DiagnosticsClient.submit()`. Use the same ID and contents on
+retry, honor the receipt's retry delay, and send only operation-only diagnostics
+after explicit listener consent. `reports()` and `report(id)` require administrator
+access and provide the private diagnostic inbox.
+
 On servers advertising `sparrowTasteProfile` v1, use `SonicClient.reportListeningEvents()`
 to report observed playback to the signed-in listener's own server. Reuse event IDs on
 retry. `listenedMs` is actual play time, `durationMs` is the track duration (zero if
