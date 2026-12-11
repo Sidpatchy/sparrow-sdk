@@ -111,9 +111,15 @@ data class ScanStatus(
     val issues: List<ScanIssue> = emptyList(),
     val operation: String? = null,
     val metadataChecked: Int? = null,
+    val artworkSummary: ArtworkSummary? = null,
+    val artworkLinks: List<ArtworkSourceLink> = emptyList(),
 )
 
 @Serializable data class ScanIssue(val phase: String, val path: String, val reason: String)
+
+@Serializable data class ArtworkSummary(val found: Int, val needsChoice: Int, val noImage: Int, val unavailable: Int)
+
+@Serializable data class ArtworkSourceLink(val label: String, val url: String)
 
 @Serializable
 data class PlayQueue(

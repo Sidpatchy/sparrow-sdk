@@ -526,10 +526,22 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
     }
 
     suspend fun refreshMetadata(scope: String? = null, id: String? = null): ScanStatus =
+        requestMetadataRefresh(scope, id, false, null)
+
+    suspend fun findArtwork(scope: String? = null, id: String? = null, bandcampUrl: String? = null): ScanStatus =
+        requestMetadataRefresh(scope, id, true, bandcampUrl)
+
+    private suspend fun requestMetadataRefresh(
+        scope: String?,
+        id: String?,
+        artworkOnly: Boolean,
+        bandcampUrl: String?,
+    ): ScanStatus =
         with(subsonic) {
             call(
                     "refreshSparrowMetadata",
-                    listOfNotNull(scope?.let { "scope" to it }, id?.let { "id" to it }),
+                     listOfNotNull(scope?.let { "scope" to it }, id?.let { "id" to it },
+                         ("artworkOnly" to "true").takeIf { artworkOnly }, bandcampUrl?.let { "bandcampUrl" to it }),
                     write = true,
                 )
                 .field("scanStatus")
