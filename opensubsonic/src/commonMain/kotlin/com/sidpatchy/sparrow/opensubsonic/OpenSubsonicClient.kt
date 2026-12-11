@@ -170,6 +170,9 @@ class OpenSubsonicClient(
 
     suspend fun artist(id: String): Artist = call("getArtist", listOf("id" to id)).field("artist")
 
+    suspend fun lyrics(id: String): LyricsList =
+        call("getLyricsBySongId", listOf("id" to id)).field("lyricsList")
+
     suspend fun album(id: String): Album = call("getAlbum", listOf("id" to id)).field("album")
 
     suspend fun albums(type: String = "newest", size: Int = 50, offset: Int = 0): List<Album> =

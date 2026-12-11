@@ -77,6 +77,25 @@ data class SearchResult(
 @Serializable data class Extension(val name: String, val versions: List<Int>)
 
 @Serializable
+data class LyricsList(
+    val structuredLyrics: List<StructuredLyrics> = emptyList(),
+    val sparrowSource: String? = null,
+    val sparrowInstrumental: Boolean = false,
+)
+
+@Serializable
+data class StructuredLyrics(
+    val lang: String,
+    val synced: Boolean,
+    val line: List<LyricLine> = emptyList(),
+    val displayArtist: String? = null,
+    val displayTitle: String? = null,
+    val offset: Long = 0,
+)
+
+@Serializable data class LyricLine(val value: String, val start: Long? = null)
+
+@Serializable
 data class User(
     val username: String,
     val email: String? = null,
