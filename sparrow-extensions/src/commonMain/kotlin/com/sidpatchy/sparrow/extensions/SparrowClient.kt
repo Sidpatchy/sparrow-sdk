@@ -504,6 +504,16 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
         )
     }
 
+    /** A queue-cache transfer is background work, distinct from live playback. */
+    suspend fun cacheUrl(id: String, format: String, kbps: Int): String {
+        require(format == "raw" || format in setOf("opus", "mp3") && kbps in 32..320)
+        return subsonic.binaryUrl(
+            "cacheSparrowAudio",
+            listOf("id" to id, "format" to format) +
+                if (format == "raw") emptyList() else listOf("maxBitRate" to "$kbps"),
+        )
+    }
+
     suspend fun createBrowserSession(): String =
         subsonic
             .call("createSparrowSession", write = true)
