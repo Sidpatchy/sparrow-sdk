@@ -68,6 +68,59 @@ data class CatalogMetadata(
     val overridePortrait: Boolean = false,
     val artworkOptions: List<ArtworkOption> = emptyList(),
     val selectedArtwork: String? = null,
+    val coverArt: String? = null,
+    val uploadedArtwork: Boolean = false,
+    val groupId: String? = null,
+    val albumId: String? = null,
+    val versions: Int = 0,
+    val matchId: String? = null,
+    val matchStatus: String = "unknown",
+)
+
+@Serializable
+data class MetadataEdit(
+    val scope: String,
+    val id: String,
+    val fields: Map<String, String> = emptyMap(),
+    val revert: Set<String> = emptySet(),
+)
+
+@Serializable
+data class MetadataMatchCandidate(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val date: String = "",
+    val country: String = "",
+    val disambiguation: String = "",
+    val label: String = "",
+    val format: String = "",
+    val discs: Int = 0,
+    val trackCount: Int = 0,
+    val duration: Int = 0,
+)
+
+@Serializable
+data class MetadataMatchTrack(val title: String, val disc: Int, val position: Int, val duration: Int)
+
+@Serializable
+data class MetadataMatchChange(
+    val id: String,
+    val before: String,
+    val after: String,
+    val disc: Int,
+    val position: Int,
+)
+
+@Serializable
+data class MetadataMatchPreview(
+    val candidate: MetadataMatchCandidate,
+    val tracks: List<MetadataMatchTrack> = emptyList(),
+    val changes: List<MetadataMatchChange> = emptyList(),
+    val unmatched: Int = 0,
+    val pinned: Int = 0,
+    val versions: Int = 0,
+    val token: String,
 )
 
 @Serializable
@@ -292,7 +345,10 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
     suspend fun plexUploadUrl(source: String): String =
         subsonic.binaryUrl("uploadSparrowPlexImport", listOf("source" to source))
 
-    fun decodePlexUpload(response: String): PlexImportStatus {
+    fun decodePlexUpload(response: String): PlexImportStatus =
+        subsonic.decode(uploadEnvelope(response, "Plex upload failed").getValue("plexImport"))
+
+    private fun uploadEnvelope(response: String, fallback: String): JsonObject {
         val envelope =
             subsonic.json
                 .parseToJsonElement(response)
@@ -303,10 +359,10 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
             val error = envelope["error"]?.jsonObject
             throw SubsonicException(
                 error?.get("code")?.jsonPrimitive?.intOrNull ?: 0,
-                error?.get("message")?.jsonPrimitive?.content ?: "Plex upload failed",
+                error?.get("message")?.jsonPrimitive?.content ?: fallback,
             )
         }
-        return subsonic.decode(envelope.getValue("plexImport"))
+        return envelope
     }
 
     suspend fun listeningChart(
@@ -419,6 +475,55 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
                 )
                 .field("metadata")
         }
+
+    suspend fun saveMetadata(edits: List<MetadataEdit>): List<CatalogMetadata> =
+        with(subsonic) {
+            call(
+                "setSparrowMetadataBatch",
+                listOf("edits" to json.encodeToString(edits)),
+                write = true,
+            ).field("metadataBatch")
+        }
+
+    suspend fun uploadArtwork(scope: String, id: String, image: ByteArray): CatalogMetadata =
+        with(subsonic) {
+            val response = http.post(binaryUrl("uploadSparrowArtwork", listOf("scope" to scope, "id" to id))) {
+                authenticate()
+                contentType(ContentType.Application.OctetStream)
+                setBody(image)
+            }
+            if (!response.status.isSuccess()) throw HttpFailure(response.status.value)
+            decode(uploadEnvelope(response.bodyAsText(), "Artwork upload failed").getValue("metadata"))
+        }
+
+    suspend fun searchMetadataMatches(
+        scope: String,
+        id: String,
+        title: String,
+        artist: String,
+    ): List<MetadataMatchCandidate> = with(subsonic) {
+        call(
+            "searchSparrowMetadataMatches",
+            listOf("scope" to scope, "id" to id, "title" to title, "artist" to artist),
+        ).field("metadataMatches")
+    }
+
+    suspend fun metadataMatch(scope: String, id: String, matchId: String): MetadataMatchPreview =
+        with(subsonic) {
+            call("getSparrowMetadataMatch", listOf("scope" to scope, "id" to id, "matchId" to matchId))
+                .field("metadataMatchPreview")
+        }
+
+    suspend fun setMetadataMatch(
+        scope: String,
+        id: String,
+        preview: MetadataMatchPreview? = null,
+    ): CatalogMetadata = with(subsonic) {
+        val action = if (preview == null) listOf("remove" to "true")
+            else listOf("matchId" to preview.candidate.id, "token" to preview.token)
+        call("setSparrowMetadataMatch", listOf("scope" to scope, "id" to id) + action, write = true)
+            .field("metadata")
+    }
 
     suspend fun refreshMetadata(scope: String? = null, id: String? = null): ScanStatus =
         with(subsonic) {
