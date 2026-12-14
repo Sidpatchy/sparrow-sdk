@@ -54,7 +54,11 @@ data class SonicRadioBatch(
     val stationId: String,
     val revision: Long,
     val entry: List<Track> = emptyList(),
+    val reason: List<SonicRadioReason> = emptyList(),
 )
+
+@Serializable
+data class SonicRadioReason(val trackId: String, val kind: String)
 
 /** A finished playback observation, not an impression or a queued suggestion. */
 @Serializable
@@ -182,6 +186,27 @@ class SonicClient(private val subsonic: OpenSubsonicClient) {
         val args = radioArguments(requestId, played, count) + listOfNotNull(
             seedId?.let { "seedId" to it }, artistSeedId?.let { "artistSeedId" to it },
             "variety" to "$variety", "artistGap" to "$artistGap")
+        call("startSparrowRadio", args, write = true).field("sonicRadio")
+    }
+
+    /** Requires sparrowRadioPresets. Optional feedback steers this station without changing ratings. */
+    suspend fun startTunedRadio(
+        requestId: String, seedId: String? = null, artistSeedId: String? = null,
+        variety: Int = 1, artistGap: Int = 0, played: List<SonicPlayedTrack> = emptyList(), count: Int = 25,
+        preset: String? = null, feedbackTrackId: String? = null, feedbackDirection: Int? = null,
+        referenceTrackIds: List<String> = emptyList(),
+    ): SonicRadioBatch = with(subsonic) {
+        require(variety in 0..2 && artistGap in 0..8 && (seedId == null || artistSeedId == null))
+        require((feedbackTrackId == null) == (feedbackDirection == null))
+        require(feedbackDirection == null || feedbackDirection == -1 || feedbackDirection == 1)
+        require(referenceTrackIds.size <= 12 && referenceTrackIds.all(::validId))
+        val args = radioArguments(requestId, played, count) + listOfNotNull(
+            seedId?.let { "seedId" to it }, artistSeedId?.let { "artistSeedId" to it },
+            "variety" to "$variety", "artistGap" to "$artistGap",
+            preset?.let { "preset" to it }, feedbackTrackId?.let { "feedbackTrackId" to it },
+            feedbackDirection?.let { "feedbackDirection" to "$it" },
+            referenceTrackIds.takeIf { it.isNotEmpty() }?.let { "referenceTrackIds" to json.encodeToString(it) },
+        )
         call("startSparrowRadio", args, write = true).field("sonicRadio")
     }
 
