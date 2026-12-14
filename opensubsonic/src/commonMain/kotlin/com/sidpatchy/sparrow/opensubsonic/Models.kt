@@ -157,4 +157,5 @@ data class Playlist(
     val entry: List<Track> = emptyList(),
     val owner: String? = null,
     val readonly: Boolean = false,
+    val sparrowCovers: List<String> = emptyList(),
 )

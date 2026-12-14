@@ -2,6 +2,7 @@ package com.sidpatchy.sparrow.extensions
 
 import com.sidpatchy.sparrow.opensubsonic.OpenSubsonicClient
 import com.sidpatchy.sparrow.opensubsonic.Track
+import com.sidpatchy.sparrow.opensubsonic.Album
 import kotlin.jvm.JvmOverloads
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -59,6 +60,9 @@ data class SonicRadioBatch(
 
 @Serializable
 data class SonicRadioReason(val trackId: String, val kind: String)
+
+@Serializable
+data class HomeAlbums(val shelves: Map<String, List<Album>> = emptyMap(), val anchor: Album? = null)
 
 /** A finished playback observation, not an impression or a queued suggestion. */
 @Serializable
@@ -189,23 +193,32 @@ class SonicClient(private val subsonic: OpenSubsonicClient) {
         call("startSparrowRadio", args, write = true).field("sonicRadio")
     }
 
-    /** Requires sparrowRadioPresets. Optional feedback steers this station without changing ratings. */
+    suspend fun homeAlbums(): HomeAlbums = with(subsonic) {
+        call("getSparrowHomeAlbums").field("homeAlbums")
+    }
+
+    /** Requires sparrowRadioPresets. prepare and exclusions require sparrowPersonalMixes.
+     * Prepared batches have no live station ID and must not be continued. */
     suspend fun startTunedRadio(
         requestId: String, seedId: String? = null, artistSeedId: String? = null,
         variety: Int = 1, artistGap: Int = 0, played: List<SonicPlayedTrack> = emptyList(), count: Int = 25,
         preset: String? = null, feedbackTrackId: String? = null, feedbackDirection: Int? = null,
         referenceTrackIds: List<String> = emptyList(),
+        excludedTrackIds: List<String> = emptyList(), prepare: Boolean = false,
     ): SonicRadioBatch = with(subsonic) {
         require(variety in 0..2 && artistGap in 0..8 && (seedId == null || artistSeedId == null))
         require((feedbackTrackId == null) == (feedbackDirection == null))
         require(feedbackDirection == null || feedbackDirection == -1 || feedbackDirection == 1)
         require(referenceTrackIds.size <= 12 && referenceTrackIds.all(::validId))
+        require(excludedTrackIds.size <= 128 && excludedTrackIds.all(::validId))
         val args = radioArguments(requestId, played, count) + listOfNotNull(
             seedId?.let { "seedId" to it }, artistSeedId?.let { "artistSeedId" to it },
             "variety" to "$variety", "artistGap" to "$artistGap",
             preset?.let { "preset" to it }, feedbackTrackId?.let { "feedbackTrackId" to it },
             feedbackDirection?.let { "feedbackDirection" to "$it" },
             referenceTrackIds.takeIf { it.isNotEmpty() }?.let { "referenceTrackIds" to json.encodeToString(it) },
+            excludedTrackIds.takeIf { it.isNotEmpty() }?.let { "excludedTrackIds" to json.encodeToString(it) },
+            if (prepare) "prepare" to "true" else null,
         )
         call("startSparrowRadio", args, write = true).field("sonicRadio")
     }
