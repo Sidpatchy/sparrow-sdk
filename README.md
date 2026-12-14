@@ -105,4 +105,10 @@ are being developed, so SDK changes flow directly into the desktop app.
 
 ## License
 
-Sparrow SDK is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
+Both `opensubsonic` and `sparrow-extensions` are licensed under the
+[GNU Lesser General Public License, version 3 only](LICENSE) (`LGPL-3.0-only`).
+LGPLv3 incorporates the terms of the [GNU GPL, version 3](docs/gpl-3.0.txt).
+
+Applications using the SDK can use a different license. If you distribute an
+application with the SDK, see [LGPLv3 section 4](LICENSE#L79-L127)
+for the notice and relinking requirements.
