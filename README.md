@@ -1,6 +1,6 @@
 # Sparrow SDK
 
-Kotlin Multiplatform libraries for music server integrations. Targets include desktop JVM (JDK 25), browser WebAssembly (`wasmJs`), Android (API 26+), and iOS (ARM64 device and simulator). `androidHttpClient()` and `iosHttpClient()` supply the platform Ktor engines.
+Kotlin Multiplatform libraries for music server integrations. Targets include desktop JVM (JDK 25), native Linux (x86-64 and ARM64), browser WebAssembly (`wasmJs`), Android (API 26+), and iOS (ARM64 device and simulator). `linuxHttpClient()`, `androidHttpClient()` and `iosHttpClient()` supply the platform Ktor engines.
 
 - `com.sidpatchy.sparrow:opensubsonic` — standard OpenSubsonic authentication,
   extension discovery, music browsing, searching, artwork, stream URLs, playlists,
@@ -103,9 +103,37 @@ SPARROW_URL=http://127.0.0.1:4040 SPARROW_API_KEY=your-key ./gradlew :examples:r
 The player uses an included Gradle build of this repository while both projects
 are being developed, so SDK changes flow directly into the desktop app.
 
+## Native Linux and C/C++
+
+Build the shared library on an x86-64 Linux host with JDK 25:
+
+```sh
+./gradlew :native:linkReleaseSharedLinuxX64 :native:linuxX64Test
+./gradlew :native:linkReleaseSharedLinuxArm64
+```
+
+The C interface is in [`native/include/sparrow.h`](native/include/sparrow.h).
+Link `native/build/bin/linuxX64/releaseShared/libsparrow.so` or its `linuxArm64`
+counterpart. The library includes the Kotlin/Native runtime and Ktor curl engine.
+Running a client requires glibc and no JVM.
+
+Open a session with an API key (null username) or a username and password.
+Call `sparrow_probe` to authenticate and discover optional features. Zero
+indicates a successful connection with no recognized extensions. List functions
+pass borrowed UTF-8 strings to a callback on the calling thread. Copy the
+strings before returning. Calls block: use worker threads and keep the
+interface off the real-time audio thread.
+
+`sparrow_url` generates authenticated URLs for playback, artwork and downloads.
+Treat them as credentials, disable redirects in the media transport and call
+`sparrow_free` after use. Never persist these URLs. On shutdown call
+`sparrow_cancel`, join all users of the session and then `sparrow_close`.
+The [native tests](native/src/linuxTest/kotlin/BridgeTest.kt) show how to
+open a session, generate media URLs and release the associated resources.
+
 ## License
 
-Both `opensubsonic` and `sparrow-extensions` are licensed under the
+`opensubsonic`, `sparrow-extensions` and the native bridge are licensed under the
 [GNU Lesser General Public License, version 3 only](LICENSE) (`LGPL-3.0-only`).
 LGPLv3 incorporates the terms of the [GNU GPL, version 3](docs/gpl-3.0.txt).
 

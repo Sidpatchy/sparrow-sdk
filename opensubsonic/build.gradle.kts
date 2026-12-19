@@ -13,6 +13,8 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    linuxX64()
+    linuxArm64()
     wasmJs { browser() }
     jvmToolchain(25)
     sourceSets {
@@ -28,6 +30,10 @@ kotlin {
         androidMain.dependencies { implementation("io.ktor:ktor-client-android:3.5.0") }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.0")
+            implementation("com.appmattus.crypto:cryptohash:2.0.0")
+        }
+        linuxMain.dependencies {
+            implementation("io.ktor:ktor-client-curl:3.5.0")
             implementation("com.appmattus.crypto:cryptohash:2.0.0")
         }
         commonTest.dependencies { implementation(kotlin("test")) }

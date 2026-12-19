@@ -13,6 +13,8 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    linuxX64()
+    linuxArm64()
     wasmJs { browser() }
     jvmToolchain(25)
     sourceSets {
