@@ -13,6 +13,8 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    tvosArm64()
+    tvosSimulatorArm64()
     linuxX64()
     linuxArm64()
     wasmJs { browser() }

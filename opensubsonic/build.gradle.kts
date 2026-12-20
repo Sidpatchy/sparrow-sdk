@@ -13,6 +13,8 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    tvosArm64()
+    tvosSimulatorArm64()
     linuxX64()
     linuxArm64()
     wasmJs { browser() }
@@ -28,7 +30,7 @@ kotlin {
         }
         jvmMain.dependencies { implementation("io.ktor:ktor-client-cio:3.5.0") }
         androidMain.dependencies { implementation("io.ktor:ktor-client-android:3.5.0") }
-        iosMain.dependencies {
+        appleMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.0")
             implementation("com.appmattus.crypto:cryptohash:2.0.0")
         }

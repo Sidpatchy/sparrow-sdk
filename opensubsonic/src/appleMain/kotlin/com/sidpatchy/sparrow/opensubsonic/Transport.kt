@@ -13,7 +13,9 @@ import kotlinx.cinterop.usePinned
 import platform.Security.SecRandomCopyBytes
 import platform.Security.kSecRandomDefault
 
-fun iosHttpClient(): HttpClient =
+fun iosHttpClient(): HttpClient = appleHttpClient()
+
+fun appleHttpClient(): HttpClient =
     HttpClient(Darwin) {
         followRedirects = false
         HttpResponseValidator {
