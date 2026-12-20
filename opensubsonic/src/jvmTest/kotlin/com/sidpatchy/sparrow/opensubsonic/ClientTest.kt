@@ -15,6 +15,59 @@ import kotlinx.coroutines.runBlocking
 
 class ClientTest {
     @Test
+    fun enhancedLyricsPreserveCueOffsetsAndAttribution() = runBlocking {
+        val engine = MockEngine { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            val form = parseQueryString((request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString())
+            assertEquals("true", form["enhanced"])
+            assertEquals("true", form["sparrowRefresh"])
+            assertEquals("unison", form["sparrowProvider"])
+            assertEquals("track", form["id"])
+            respond(
+                """{"subsonic-response":{"status":"ok","lyricsList":{
+                    "sparrowSource":"Unison","sparrowProvider":"unison",
+                    "sparrowProviders":[{"id":"unison","name":"Unison","cached":true}],
+                    "sparrowCredits":[{"name":"Submitted by listener","url":"https://example.org/curator"}],
+                    "structuredLyrics":[{"lang":"ko","synced":true,"kind":"main","offset":100,
+                    "line":[{"start":20,"end":600,"value":"첫 line","sparrowBackground":true}],
+                    "agents":[{"id":"a","role":"main"},{"id":"b","role":"bg","name":"Choir"}],
+                    "cueLine":[{"index":0,"value":"첫 line","agentId":"b","cue":[
+                    {"value":"line","start":80,"end":560,"byteStart":4,"byteEnd":7}]}]}]}}}"""
+            )
+        }
+        HttpClient(engine).use { http ->
+            val client = OpenSubsonicClient("https://example.test", http, Credentials.ApiKey("test"))
+            val result = client.lyrics("track", enhanced = true, provider = "unison", refresh = true)
+            val layer = result.structuredLyrics.single()
+            assertTrue(layer.line.single().sparrowBackground)
+            assertEquals(600L, layer.line.single().end)
+            assertEquals(LyricAgent("b", "bg", "Choir"), layer.agents.single { it.id == layer.cueLine.single().agentId })
+            assertEquals(LyricCue(80, 4, 7, "line", 560), layer.cueLine.single().cue.single())
+            assertEquals("Submitted by listener", result.sparrowCredits.single().name)
+            assertTrue(result.sparrowProviders.single().cached)
+            assertEquals(result, client.json.decodeFromString<LyricsList>(client.json.encodeToString(result)))
+        }
+    }
+
+    @Test
+    fun enhancedLyricsRetryStrictLegacyServersOnce() = runBlocking {
+        var calls = 0
+        val engine = MockEngine { request ->
+            calls++
+            if (request.url.parameters["enhanced"] == "true")
+                respond("""{"subsonic-response":{"status":"failed","error":{"code":10}}}""")
+            else respond("""{"subsonic-response":{"status":"ok","lyricsList":{
+                "structuredLyrics":[{"lang":"und","synced":false,"line":[{"value":"Hello"}]}]}}}""")
+        }
+        HttpClient(engine).use { http ->
+            val client = OpenSubsonicClient("https://example.test", http, Credentials.ApiKey("test"))
+            val result = client.lyrics("track", enhanced = true)
+            assertEquals(2, calls)
+            assertEquals(StructuredLyrics("und", false, listOf(LyricLine("Hello"))), result.structuredLyrics.single())
+        }
+    }
+
+    @Test
     fun artworkRevalidationKeepsTheExistingBinaryApi() = runBlocking {
         val tag = "\"cover-revision\""
         val bytes = byteArrayOf(1, 2, 3)

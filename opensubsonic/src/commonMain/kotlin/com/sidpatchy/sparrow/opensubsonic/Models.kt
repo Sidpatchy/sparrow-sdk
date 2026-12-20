@@ -81,7 +81,15 @@ data class LyricsList(
     val structuredLyrics: List<StructuredLyrics> = emptyList(),
     val sparrowSource: String? = null,
     val sparrowInstrumental: Boolean = false,
+    val sparrowProvider: String? = null,
+    val sparrowProviders: List<LyricProvider> = emptyList(),
+    val sparrowCredits: List<LyricCredit> = emptyList(),
+    val sparrowNoStore: Boolean = false,
 )
+
+@Serializable data class LyricProvider(val id: String, val name: String, val cached: Boolean = false)
+
+@Serializable data class LyricCredit(val name: String, val url: String? = null)
 
 @Serializable
 data class StructuredLyrics(
@@ -91,9 +99,42 @@ data class StructuredLyrics(
     val displayArtist: String? = null,
     val displayTitle: String? = null,
     val offset: Long = 0,
+    val kind: String = "main",
+    val cueLine: List<LyricCueLine> = emptyList(),
+    val agents: List<LyricAgent> = emptyList(),
 )
 
-@Serializable data class LyricLine(val value: String, val start: Long? = null)
+/** Song-local vocal attribution. Roles are main, voice, group or bg. */
+@Serializable data class LyricAgent(val id: String, val role: String, val name: String? = null)
+
+@Serializable
+data class LyricLine(
+    val value: String,
+    val start: Long? = null,
+    val end: Long? = null,
+    val sparrowBackground: Boolean = false,
+)
+
+/** Index refers to the original line array, before filtering blank lines or sorting by time. */
+@Serializable
+data class LyricCueLine(
+    val index: Int,
+    val value: String? = null,
+    val cue: List<LyricCue> = emptyList(),
+    val start: Long? = null,
+    val end: Long? = null,
+    val agentId: String? = null,
+)
+
+/** Times are absolute milliseconds; byteStart and byteEnd are inclusive offsets in UTF-8. */
+@Serializable
+data class LyricCue(
+    val start: Long,
+    val byteStart: Int,
+    val byteEnd: Int,
+    val value: String,
+    val end: Long? = null,
+)
 
 @Serializable
 data class User(

@@ -21,6 +21,25 @@ advertising `sparrowDownloadTranscoding`, `SparrowClient(client).downloadUrl(tra
 also supported. Both require the download role. Treat the URLs as credentials:
 fetch them at transfer time and persist the audio, rather than saving the URL.
 
+## Synchronized lyrics
+
+On servers advertising `songLyrics`, `client.lyrics(trackId)` requests the
+original line format. `client.lyrics(trackId, enhanced = true)` adds v2 timing,
+layers and vocal agents when available. If a v1 server rejects `enhanced` with
+error 10, the client retries the original request once.
+
+Times are milliseconds. Add `StructuredLyrics.offset` to playback time before
+comparing it with line or cue starts. `LyricCueLine.index` references the
+original line order. Several vocal parts may share one index. Resolve `agentId`
+against `agents` and apply inclusive UTF-8 `byteStart`/`byteEnd` offsets to that
+part's `value`. A missing `end` means the exact end is unknown.
+
+Sparrow servers list source IDs in `sparrowProviders`. To choose one, pass
+`provider = id` with `enhanced = true`. `refresh = true` sends a form POST and
+should be reserved for an explicit user request. Display `sparrowCredits` with
+the lyrics, link each supplied URL and skip persistence when `sparrowNoStore`
+is true.
+
 ## Use from another project
 
 Build locally with JDK 25:

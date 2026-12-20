@@ -173,6 +173,27 @@ class OpenSubsonicClient(
     suspend fun lyrics(id: String): LyricsList =
         call("getLyricsBySongId", listOf("id" to id)).field("lyricsList")
 
+    /** Request songLyrics v2 cues. Source selection and explicit refresh are optional Sparrow extensions. */
+    suspend fun lyrics(
+        id: String,
+        enhanced: Boolean,
+        provider: String? = null,
+        refresh: Boolean = false,
+    ): LyricsList {
+        val args = buildList {
+            add("id" to id)
+            if (enhanced) add("enhanced" to "true")
+            if (provider != null) add("sparrowProvider" to provider)
+            if (refresh) add("sparrowRefresh" to "true")
+        }
+        return try {
+            call("getLyricsBySongId", args, write = refresh).field("lyricsList")
+        } catch (e: SubsonicException) {
+            // Some v1 servers reject unknown parameters instead of ignoring them.
+            if (enhanced && provider == null && !refresh && e.code == 10) lyrics(id) else throw e
+        }
+    }
+
     suspend fun album(id: String): Album = call("getAlbum", listOf("id" to id)).field("album")
 
     suspend fun albums(type: String = "newest", size: Int = 50, offset: Int = 0): List<Album> =
