@@ -110,7 +110,15 @@ evidence; `resetTasteProfile()` clears it independently of scrobbles and ratings
 release classification, original date and artist portrait metadata. Servers
 advertising `sparrowMetadata` additionally expose `metadata()` and
 `setMetadata()` for administrator-only scoped catalog overrides and portrait
-updates. `metadataSettings()`, `tagPreview()` and `writeTags()` support
+updates. Each `metadata().artworkOptions` entry can include `width` and `height`
+for the source image, and `cachedWidth` and `cachedHeight` for the stored copy,
+all in pixels. `current` identifies the option used in the library, whether
+selected manually or automatically. Earlier artwork may have only the cached
+size. Older servers can omit all five fields. On servers advertising
+`sparrowPortraitScan`, `findMissingArtistPortraits()` checks missing portraits
+without changing covers or release metadata. Use `findArtwork("artist", id)`
+to collect choices for a single artist without selecting one.
+`metadataSettings()`, `tagPreview()` and `writeTags()` support
 explicit, opt-in track file tag editing independently of catalog saves.
 
 The standalone `examples` module can be run using a server-issued API key:

@@ -129,6 +129,11 @@ data class ArtworkOption(
     val label: String,
     val source: String,
     val coverArt: String,
+    val width: Int? = null,
+    val height: Int? = null,
+    val cachedWidth: Int? = null,
+    val cachedHeight: Int? = null,
+    val current: Boolean = false,
 )
 
 @Serializable
@@ -530,6 +535,10 @@ class SparrowClient(val subsonic: OpenSubsonicClient) {
 
     suspend fun findArtwork(scope: String? = null, id: String? = null, bandcampUrl: String? = null): ScanStatus =
         requestMetadataRefresh(scope, id, true, bandcampUrl)
+
+    /** Requires sparrowPortraitScan. Leaves album covers and release metadata alone. */
+    suspend fun findMissingArtistPortraits(): ScanStatus =
+        requestMetadataRefresh("portraits", null, true, null)
 
     private suspend fun requestMetadataRefresh(
         scope: String?,
